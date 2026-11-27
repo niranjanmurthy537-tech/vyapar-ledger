@@ -1,0 +1,2975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VyaparLedger — Sales Collection &amp; GST/TDS Ledger System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #e5e7eb;
+      color: #111827;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+      .print-break-inside-avoid { break-inside: avoid; }
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Bar -->
+  <header class="no-print sticky top-0 z-30 bg-gray-100/95 backdrop-blur border-b border-gray-300 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="book-open-check" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight flex items-center gap-2">
+            VyaparLedger
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">Ledger &amp; Collection</span>
+          </h1>
+          <p class="text-xs text-slate-500" data-i18n="subtitle">Party-wise Sales, GST Recovery, TDS &amp; Partial Payment Tracker</p>
+        </div>
+      </div>
+
+      <div class="relative flex-1 min-w-[200px] max-w-sm order-last sm:order-none">
+        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+        <input id="global-search-input" type="text" placeholder="Search party, mobile, bill no, reason..." class="w-full pl-9 pr-8 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <button id="global-search-clear" type="button" class="hidden absolute right-2.5 top-2 text-slate-400 hover:text-slate-700" title="Clear search">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+        <div id="global-search-results" class="hidden absolute left-0 right-0 mt-1.5 bg-white rounded-xl shadow-xl border border-slate-200 max-h-80 overflow-y-auto z-50 divide-y divide-slate-100"></div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-lang-toggle" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition flex items-center gap-1.5" title="Switch English / ಕನ್ನಡ">
+          <i data-lucide="languages" class="w-3.5 h-3.5 text-indigo-600"></i>
+          <span id="lang-label">ಕನ್ನಡ / EN</span>
+        </button>
+        <button id="btn-new-sale" type="button" class="px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition flex items-center gap-1.5">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span data-i18n="newSale">+ New Sale Bill</span>
+        </button>
+        <button id="btn-record-payment" type="button" class="px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition flex items-center gap-1.5">
+          <i data-lucide="indian-rupee" class="w-4 h-4"></i>
+          <span data-i18n="recordPayment">Record Collection</span>
+        </button>
+        <button id="btn-bulk-excel" type="button" class="px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-slate-800 hover:bg-slate-900 text-white shadow-sm transition flex items-center gap-1.5">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>Bulk Excel</span>
+        </button>
+        <div class="relative">
+          <button id="btn-data-menu" type="button" class="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition" title="Export, Import &amp; Backup">
+            <i data-lucide="more-vertical" class="w-4 h-4"></i>
+          </button>
+          <div id="data-menu-dropdown" class="hidden absolute right-0 mt-2 w-56 rounded-xl bg-white shadow-lg border border-slate-200 py-1.5 z-40">
+            <button id="btn-download-excel-sample" type="button" class="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+              <i data-lucide="file-down" class="w-4 h-4 text-indigo-600"></i> Download Excel Sample (.xlsx)
+            </button>
+            <button id="btn-open-bulk-excel" type="button" class="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+              <i data-lucide="file-up" class="w-4 h-4 text-emerald-600"></i> Import / Bulk Update Excel
+            </button>
+            <button id="btn-export-csv" type="button" class="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i> Export Bill-Wise CSV
+            </button>
+            <button id="btn-export-json" type="button" class="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+              <i data-lucide="download" class="w-4 h-4 text-indigo-600"></i> Backup Data (JSON)
+            </button>
+            <label class="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+              <i data-lucide="upload" class="w-4 h-4 text-amber-600"></i> Restore Backup (JSON)
+              <input id="input-import-json" type="file" accept=".json" class="hidden" />
+            </label>
+            <button id="btn-print-report" type="button" class="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+              <i data-lucide="printer" class="w-4 h-4 text-slate-600"></i> Print / Save PDF
+            </button>
+            <div class="my-1 border-t border-slate-100"></div>
+            <button id="btn-reset-demo" type="button" class="w-full px-3.5 py-2 text-left text-xs font-medium text-rose-600 hover:bg-rose-50 flex items-center gap-2">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset to Demo Data
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto border-t border-slate-100">
+      <button type="button" data-tab="dashboard" class="nav-tab px-3.5 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 whitespace-nowrap flex items-center gap-1.5">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+        <span data-i18n="tabDashboard">Dashboard &amp; Insights</span>
+      </button>
+      <button type="button" data-tab="bills" class="nav-tab px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap flex items-center gap-1.5">
+        <i data-lucide="receipt" class="w-4 h-4"></i>
+        <span data-i18n="tabBills">Bill-Wise Report</span>
+      </button>
+      <button type="button" data-tab="ledger" class="nav-tab px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap flex items-center gap-1.5">
+        <i data-lucide="users" class="w-4 h-4"></i>
+        <span data-i18n="tabLedger">Party-Wise Ledger</span>
+      </button>
+      <button type="button" data-tab="gst" class="nav-tab px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap flex items-center gap-1.5">
+        <i data-lucide="shield-alert" class="w-4 h-4"></i>
+        <span data-i18n="tabGst">GST Hold &amp; Recovery</span>
+        <span id="badge-gst-held" class="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-800">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- KPI Summary Strip (Always visible on Dashboard, compact on others) -->
+    <section id="kpi-strip" class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+          <span data-i18n="kpiTotalSales">Total Sales (Incl. GST)</span>
+          <span class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="trending-up" class="w-4 h-4"></i></span>
+        </div>
+        <div id="kpi-sales" class="mt-2 text-lg sm:text-xl font-bold text-slate-900 tabular-nums">₹0</div>
+        <div id="kpi-sales-sub" class="mt-1 text-[11px] text-slate-500 tabular-nums">Taxable: ₹0 · GST: ₹0</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+          <span data-i18n="kpiCollected">Net Collected (Bank/Cash)</span>
+          <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="check-circle-2" class="w-4 h-4"></i></span>
+        </div>
+        <div id="kpi-collected" class="mt-2 text-lg sm:text-xl font-bold text-emerald-700 tabular-nums">₹0</div>
+        <div id="kpi-collected-sub" class="mt-1 text-[11px] text-slate-500 tabular-nums">0% collection rate</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+          <span data-i18n="kpiTdsDisc">TDS &amp; Discounts</span>
+          <span class="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center"><i data-lucide="percent" class="w-4 h-4"></i></span>
+        </div>
+        <div id="kpi-tds-disc" class="mt-2 text-lg sm:text-xl font-bold text-slate-900 tabular-nums">₹0</div>
+        <div id="kpi-tds-disc-sub" class="mt-1 text-[11px] text-slate-500 tabular-nums">TDS: ₹0 · Disc: ₹0</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+          <span data-i18n="kpiPending">Total Pending</span>
+          <span class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center"><i data-lucide="clock" class="w-4 h-4"></i></span>
+        </div>
+        <div id="kpi-pending" class="mt-2 text-lg sm:text-xl font-bold text-rose-600 tabular-nums">₹0</div>
+        <div id="kpi-pending-sub" class="mt-1 text-[11px] text-slate-500 tabular-nums">0 bills pending</div>
+      </div>
+
+      <div class="col-span-2 lg:col-span-1 bg-white rounded-2xl p-4 border border-amber-200 bg-amber-50/30 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-amber-800">
+          <span data-i18n="kpiGstHeld">GST Held (To Recover)</span>
+          <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center"><i data-lucide="alert-triangle" class="w-4 h-4"></i></span>
+        </div>
+        <div id="kpi-gst-held" class="mt-2 text-lg sm:text-xl font-bold text-amber-700 tabular-nums">₹0</div>
+        <div id="kpi-gst-held-sub" class="mt-1 text-[11px] text-amber-700/80 tabular-nums">0 bills with GST hold</div>
+      </div>
+    </section>
+
+    <!-- TAB 1: DASHBOARD & INSIGHTS -->
+    <section id="view-dashboard" class="tab-view space-y-6">
+      <!-- Automated Insights Strip -->
+      <div class="bg-gradient-to-r from-indigo-900 via-slate-900 to-slate-800 rounded-2xl p-5 text-white shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i>
+            <h2 class="text-sm font-bold tracking-wide uppercase text-indigo-100" data-i18n="insightsTitle">Automated Collection Insights</h2>
+          </div>
+          <span class="text-[11px] text-slate-300" id="insights-updated-at">Live Ledger Analysis</span>
+        </div>
+        <div id="automated-insights-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900" data-i18n="chartMonthlyTitle">Month-wise Sales vs Collection &amp; Pending</h3>
+              <p class="text-xs text-slate-500">Track monthly billing, cash recovery, and unpaid balance</p>
+            </div>
+          </div>
+          <div class="relative h-72">
+            <canvas id="chart-monthly"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900" data-i18n="chartPartyTitle">Top Pending Parties (Outstanding)</h3>
+              <p class="text-xs text-slate-500">Parties with highest pending balance (including GST holds)</p>
+            </div>
+          </div>
+          <div class="relative h-72">
+            <canvas id="chart-party-pending"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary Tables: Party-wise Pending & Month-wise Breakdown -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Party-wise Pending Summary -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900" data-i18n="partySummaryTitle">Party-wise Pending Summary</h3>
+              <p class="text-xs text-slate-500">Click any party to open their full ledger</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-2.5 font-semibold">Party &amp; Mobile</th>
+                  <th class="px-4 py-2.5 font-semibold text-right">Billed</th>
+                  <th class="px-4 py-2.5 font-semibold text-right">Pending</th>
+                  <th class="px-4 py-2.5 font-semibold text-right">GST Hold</th>
+                  <th class="px-4 py-2.5 font-semibold text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="dashboard-party-summary-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Month-wise Summary -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900" data-i18n="monthSummaryTitle">Month-wise Sales &amp; Collection Summary</h3>
+              <p class="text-xs text-slate-500">Monthly sales, TDS/discounts, and pending recovery</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-2.5 font-semibold">Month</th>
+                  <th class="px-4 py-2.5 font-semibold text-right">Sales</th>
+                  <th class="px-4 py-2.5 font-semibold text-right">Collected</th>
+                  <th class="px-4 py-2.5 font-semibold text-right">TDS/Disc</th>
+                  <th class="px-4 py-2.5 font-semibold text-right">Pending</th>
+                </tr>
+              </thead>
+              <tbody id="dashboard-month-summary-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: BILL-WISE REPORT -->
+    <section id="view-bills" class="tab-view hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3 no-print">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-sm font-bold text-slate-900" data-i18n="billReportTitle">Bill-Wise Sales &amp; Collection Register</h2>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer">
+              <input id="filter-only-pending" type="checkbox" class="rounded text-indigo-600 focus:ring-indigo-500" />
+              <span class="font-medium text-slate-700">Only Pending</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 cursor-pointer">
+              <input id="filter-only-gst-hold" type="checkbox" class="rounded text-amber-600 focus:ring-amber-500" />
+              <span class="font-medium text-amber-800">Only GST Held</span>
+            </label>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+            <input id="filter-search" type="text" placeholder="Search bill no, party, mobile, reason..." class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <select id="filter-party" class="px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">All Parties</option>
+          </select>
+          <select id="filter-month" class="px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">All Months</option>
+          </select>
+          <select id="filter-status" class="px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">All Statuses</option>
+            <option value="Unpaid">Unpaid</option>
+            <option value="Partial">Partial</option>
+            <option value="GST Held">GST Held</option>
+            <option value="Overdue">Overdue</option>
+            <option value="Paid">Paid</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-600 uppercase tracking-wider border-b border-slate-200">
+              <tr>
+                <th class="px-3.5 py-3 font-semibold">Bill Date / No.</th>
+                <th class="px-3.5 py-3 font-semibold">Party &amp; Mobile</th>
+                <th class="px-3.5 py-3 font-semibold text-right">Taxable</th>
+                <th class="px-3.5 py-3 font-semibold text-right">GST</th>
+                <th class="px-3.5 py-3 font-semibold text-right">Total Bill</th>
+                <th class="px-3.5 py-3 font-semibold">Payment Date(s)</th>
+                <th class="px-3.5 py-3 font-semibold text-right">Received</th>
+                <th class="px-3.5 py-3 font-semibold text-right">TDS / Disc</th>
+                <th class="px-3.5 py-3 font-semibold text-right">Pending</th>
+                <th class="px-3.5 py-3 font-semibold">Status &amp; Hold Reason</th>
+                <th class="px-3.5 py-3 font-semibold text-right no-print">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="bills-table-body" class="divide-y divide-slate-100"></tbody>
+            <tfoot id="bills-table-foot" class="bg-slate-50 font-bold text-slate-900 border-t-2 border-slate-200"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PARTY-WISE LEDGER -->
+    <section id="view-ledger" class="tab-view hidden space-y-5">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3 flex-1">
+          <div class="min-w-[180px] flex-1 max-w-xs">
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Search Party / Mobile</label>
+            <div class="relative">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5"></i>
+              <input id="ledger-party-search" type="text" placeholder="Filter party name or mobile..." class="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+          <div class="min-w-[220px] flex-1 max-w-md">
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Select Party Ledger</label>
+            <select id="ledger-party-select" class="w-full px-3 py-2 text-sm font-medium rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+          </div>
+          <button id="btn-new-party" type="button" class="mt-4 px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 flex items-center gap-1.5">
+            <i data-lucide="user-plus" class="w-4 h-4 text-indigo-600"></i> Add Party
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-ledger-whatsapp" type="button" class="px-3 py-2 text-xs font-semibold rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 flex items-center gap-1.5">
+            <i data-lucide="message-square" class="w-4 h-4"></i> Copy Reminder
+          </button>
+          <button id="btn-ledger-add-bill" type="button" class="px-3 py-2 text-xs font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 flex items-center gap-1.5">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i> Add Bill for Party
+          </button>
+          <button id="btn-ledger-pay" type="button" class="px-3 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 flex items-center gap-1.5">
+            <i data-lucide="indian-rupee" class="w-4 h-4"></i> Record Payment for Party
+          </button>
+        </div>
+      </div>
+
+      <!-- Selected Party Info & Metrics -->
+      <div id="ledger-party-header" class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm"></div>
+
+      <!-- Party Ledger Chronological Statement -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900">Chronological Ledger Statement (Debit / Credit / Running Balance)</h3>
+          <span class="text-xs text-slate-500" id="ledger-entry-count">0 entries</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-600 uppercase tracking-wider border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-2.5 font-semibold">Date</th>
+                <th class="px-4 py-2.5 font-semibold">Particulars / Bill Ref</th>
+                <th class="px-4 py-2.5 font-semibold">Type &amp; Details</th>
+                <th class="px-4 py-2.5 font-semibold text-right">Debit (Sale +)</th>
+                <th class="px-4 py-2.5 font-semibold text-right">Credit (Rec / TDS / Disc -)</th>
+                <th class="px-4 py-2.5 font-semibold text-right">Running Balance</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-statement-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: GST HOLD & RECOVERY -->
+    <section id="view-gst" class="tab-view hidden space-y-5">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <div class="text-xs font-medium text-slate-500">Total GST Billed</div>
+          <div id="gst-tab-billed" class="mt-1.5 text-xl font-bold text-slate-900 tabular-nums">₹0</div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-amber-200 bg-amber-50/40 shadow-sm">
+          <div class="text-xs font-medium text-amber-800">Active GST Held by Parties</div>
+          <div id="gst-tab-held" class="mt-1.5 text-xl font-bold text-amber-700 tabular-nums">₹0</div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-emerald-200 bg-emerald-50/40 shadow-sm">
+          <div class="text-xs font-medium text-emerald-800">Held GST Recovered</div>
+          <div id="gst-tab-recovered" class="mt-1.5 text-xl font-bold text-emerald-700 tabular-nums">₹0</div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">GST Hold &amp; Recovery Tracker</h3>
+            <p class="text-xs text-slate-500">Bills where the party has held back GST (e.g., pending GSTR-2B match or retention). Click Recover when released.</p>
+          </div>
+          <div class="relative w-full sm:w-64">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5"></i>
+            <input id="gst-search-input" type="text" placeholder="Search bill no, party, mobile..." class="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-600 uppercase tracking-wider border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3 font-semibold">Bill Date / No.</th>
+                <th class="px-4 py-3 font-semibold">Party &amp; Mobile</th>
+                <th class="px-4 py-3 font-semibold text-right">Total GST</th>
+                <th class="px-4 py-3 font-semibold text-right">Held GST</th>
+                <th class="px-4 py-3 font-semibold">Hold Reason</th>
+                <th class="px-4 py-3 font-semibold">Recovery Status</th>
+                <th class="px-4 py-3 font-semibold text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="gst-hold-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: NEW / EDIT SALE BILL -->
+  <div id="modal-sale" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full max-h-[92vh] overflow-y-auto border border-slate-200">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
+        <h3 id="modal-sale-title" class="text-base font-bold text-slate-900">Record New Sale Bill</h3>
+        <button type="button" class="close-modal p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100" data-target="modal-sale">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-sale" class="p-5 space-y-4">
+        <input type="hidden" id="sale-edit-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Bill Date *</label>
+            <input id="sale-date" type="date" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Bill / Invoice No. *</label>
+            <input id="sale-bill-no" type="text" required placeholder="e.g. INV-2026-108" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="relative">
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-semibold text-slate-700">Party / Customer Name *</label>
+            <button type="button" id="btn-quick-new-party" class="text-[11px] font-semibold text-indigo-600 hover:underline">+ Quick Add Party</button>
+          </div>
+          <input type="hidden" id="sale-party-id" required />
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+            <input id="sale-party-search" type="text" autocomplete="off" placeholder="Search customer name, mobile, GSTIN..." class="w-full pl-9 pr-8 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+            <button id="sale-party-clear" type="button" class="hidden absolute right-2.5 top-2 text-slate-400 hover:text-slate-700" title="Change customer">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div id="sale-party-dropdown" class="hidden absolute left-0 right-0 mt-1 bg-white rounded-xl shadow-xl border border-slate-200 max-h-56 overflow-y-auto z-30 divide-y divide-slate-100"></div>
+        </div>
+
+        <!-- Inline Quick Add Party -->
+        <div id="quick-party-box" class="hidden p-3 rounded-xl bg-indigo-50/60 border border-indigo-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-bold text-indigo-900">New Party / Trade Details</div>
+            <a href="https://services.gst.gov.in/services/searchtp" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold text-indigo-700 hover:underline flex items-center gap-1">
+              <i data-lucide="external-link" class="w-3 h-3"></i> GST Portal Search
+            </a>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="qp-gstin" type="text" maxlength="15" placeholder="Enter 15-digit GSTIN to fetch details..." class="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-indigo-200 bg-white uppercase font-mono" />
+            <button type="button" id="btn-qp-fetch-gst" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 text-white hover:bg-slate-900 whitespace-nowrap flex items-center gap-1">
+              <i data-lucide="search-check" class="w-3.5 h-3.5"></i> Fetch GST
+            </button>
+          </div>
+          <div id="qp-gst-status" class="hidden text-[11px] px-2.5 py-1.5 rounded-lg"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="qp-name" type="text" placeholder="Party / Trade Name *" class="px-2.5 py-1.5 text-xs rounded-lg border border-indigo-200 bg-white" />
+            <input id="qp-mobile" type="tel" placeholder="Mobile Number *" class="px-2.5 py-1.5 text-xs rounded-lg border border-indigo-200 bg-white" />
+          </div>
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-indigo-900">Extra Contact Numbers (Optional)</span>
+              <button type="button" id="btn-qp-add-mobile" class="text-[11px] font-semibold text-indigo-700 hover:underline">+ Add Number</button>
+            </div>
+            <div id="qp-extra-mobiles" class="space-y-1.5"></div>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <input id="qp-city" type="text" placeholder="City / State (Auto-filled from GSTIN)" class="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-indigo-200 bg-white" />
+            <button type="button" id="btn-save-quick-party" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Save Party</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Taxable Amount (₹) *</label>
+            <input id="sale-taxable" type="number" min="0" step="0.01" required placeholder="50000" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">GST Rate (%)</label>
+            <select id="sale-gst-rate" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <option value="18">18% GST</option>
+              <option value="12">12% GST</option>
+              <option value="5">5% GST</option>
+              <option value="28">28% GST</option>
+              <option value="0">0% (Exempt)</option>
+              <option value="custom">Custom ₹</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">GST Amount (₹) *</label>
+            <input id="sale-gst-amt" type="number" min="0" step="0.01" required value="0" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none tabular-nums" />
+          </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-600">Total Bill Amount (Taxable + GST)</span>
+          <span id="sale-total-preview" class="text-base font-bold text-indigo-700 tabular-nums">₹0.00</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Due Date</label>
+            <input id="sale-due-date" type="date" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Pending / Hold Reason (if any)</label>
+            <select id="sale-reason" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <option value="">None / Standard Credit</option>
+              <option value="Credit Period Active">Credit Period Active</option>
+              <option value="GST Hold (Pending GSTR-2B)">GST Hold (Pending GSTR-2B)</option>
+              <option value="Partial Payment - Balance Promised">Partial Payment - Balance Promised</option>
+              <option value="TDS Deduction / Certificate Pending">TDS Deduction / Certificate Pending</option>
+              <option value="Rate / Quality Dispute">Rate / Quality Dispute</option>
+              <option value="Party Cashflow Delay">Party Cashflow Delay</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Notes / Remarks</label>
+          <input id="sale-notes" type="text" placeholder="Ledger remarks, PO ref, etc." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" class="close-modal px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50" data-target="modal-sale">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-xs font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm">Save Sale Bill</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: RECORD COLLECTION / PAYMENT (PARTIAL, TDS, DISCOUNT, GST HOLD) -->
+  <div id="modal-payment" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full max-h-[92vh] overflow-y-auto border border-slate-200">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
+        <h3 class="text-base font-bold text-slate-900">Record Collection / Payment</h3>
+        <button type="button" class="close-modal p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100" data-target="modal-payment">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-payment" class="p-5 space-y-4">
+        <div class="relative">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Search &amp; Select Pending Bill *</label>
+          <input type="hidden" id="pay-bill-id" required />
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+            <input id="pay-bill-search" type="text" autocomplete="off" placeholder="Search bill no, party name, mobile..." class="w-full pl-9 pr-8 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+            <button id="pay-bill-clear" type="button" class="hidden absolute right-2.5 top-2 text-slate-400 hover:text-slate-700" title="Change bill">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div id="pay-bill-dropdown" class="hidden absolute left-0 right-0 mt-1 bg-white rounded-xl shadow-xl border border-slate-200 max-h-56 overflow-y-auto z-30 divide-y divide-slate-100"></div>
+        </div>
+
+        <div id="pay-bill-summary" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Date *</label>
+            <input id="pay-date" type="date" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Mode</label>
+            <select id="pay-mode" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+              <option value="NEFT/RTGS">Bank Transfer (NEFT/RTGS)</option>
+              <option value="UPI">UPI</option>
+              <option value="Cheque">Cheque</option>
+              <option value="Cash">Cash</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-emerald-700 mb-1">Amount Received (₹) *</label>
+            <input id="pay-received" type="number" min="0" step="0.01" required value="0" class="w-full px-3 py-2 text-sm rounded-xl border border-emerald-300 focus:ring-2 focus:ring-emerald-500 focus:outline-none tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-sky-700 mb-1">TDS Deducted (₹)</label>
+            <input id="pay-tds" type="number" min="0" step="0.01" value="0" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-sky-500 focus:outline-none tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-purple-700 mb-1">Discount / Ded. (₹)</label>
+            <input id="pay-discount" type="number" min="0" step="0.01" value="0" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-purple-500 focus:outline-none tabular-nums" />
+          </div>
+        </div>
+
+        <!-- GST Hold / Recovery Checkbox -->
+        <div class="p-3 rounded-xl bg-amber-50/60 border border-amber-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input id="pay-is-gst-hold" type="checkbox" class="rounded text-amber-600 focus:ring-amber-500" />
+              <span class="text-xs font-bold text-amber-900">Party is holding GST amount on this bill</span>
+            </label>
+          </div>
+          <div id="pay-gst-hold-box" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+            <div>
+              <label class="block text-[11px] font-semibold text-amber-800 mb-1">Held GST Amount (₹)</label>
+              <input id="pay-gst-hold-amt" type="number" min="0" step="0.01" value="0" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-amber-300 bg-white tabular-nums" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-amber-800 mb-1">Hold Reason</label>
+              <input id="pay-gst-hold-reason" type="text" placeholder="e.g. Pending GSTR-2B" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-amber-300 bg-white" />
+            </div>
+          </div>
+          <div id="pay-gst-recover-box" class="hidden pt-1">
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input id="pay-mark-gst-recovered" type="checkbox" class="rounded text-emerald-600 focus:ring-emerald-500" />
+              <span class="text-xs font-bold text-emerald-800">This payment recovers previously Held GST</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Balance Hold / Pending Reason</label>
+            <select id="pay-reason" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+              <option value="">Settled / No Hold</option>
+              <option value="Partial Payment - Balance Promised">Partial Payment - Balance Promised</option>
+              <option value="GST Hold (Pending GSTR-2B)">GST Hold (Pending GSTR-2B)</option>
+              <option value="TDS Deduction / Certificate Pending">TDS Deduction / Certificate Pending</option>
+              <option value="Rate / Quality Dispute">Rate / Quality Dispute</option>
+              <option value="Cheque Under Clearance">Cheque Under Clearance</option>
+              <option value="Party Cashflow Delay">Party Cashflow Delay</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Ref / UTR / Remarks</label>
+            <input id="pay-notes" type="text" placeholder="UTR no., discount reason..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" class="close-modal px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50" data-target="modal-payment">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm">Save Collection</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT PARTY -->
+  <div id="modal-party" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full max-h-[92vh] overflow-y-auto border border-slate-200">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
+        <h3 id="modal-party-title" class="text-base font-bold text-slate-900">Add New Party</h3>
+        <button type="button" class="close-modal p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100" data-target="modal-party">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-party" class="p-5 space-y-3.5">
+        <input type="hidden" id="party-edit-id" />
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-semibold text-slate-700">GSTIN (Optional — Auto-Fetch State &amp; Details)</label>
+            <a href="https://services.gst.gov.in/services/searchtp" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold text-indigo-600 hover:underline flex items-center gap-1">
+              <i data-lucide="external-link" class="w-3 h-3"></i> Search on GST Portal
+            </a>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="party-gstin" type="text" maxlength="15" placeholder="29AABCU9603R1ZM" class="flex-1 px-3 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none uppercase font-mono" />
+            <button type="button" id="btn-party-fetch-gst" class="px-3 py-2 text-xs font-semibold rounded-xl bg-slate-800 text-white hover:bg-slate-900 whitespace-nowrap flex items-center gap-1.5">
+              <i data-lucide="search-check" class="w-4 h-4"></i> Fetch GST
+            </button>
+          </div>
+          <div id="party-gst-status" class="hidden mt-2 text-[11px] px-3 py-2 rounded-xl"></div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Customer / Trade Name *</label>
+          <input id="party-name" type="text" required placeholder="e.g. Sri Lakshmi Enterprises" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Main Mobile Number *</label>
+            <input id="party-mobile" type="tel" required placeholder="e.g. 9845012345" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">City / State</label>
+            <input id="party-city" type="text" placeholder="Bengaluru, Karnataka" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-700">Additional Contact Numbers</span>
+            <button type="button" id="btn-party-add-mobile" class="text-xs font-semibold text-indigo-600 hover:underline">+ Add Number</button>
+          </div>
+          <div id="party-extra-mobiles" class="space-y-2"></div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" class="close-modal px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50" data-target="modal-party">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-xs font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700">Save Party</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: BILL DETAIL & PAYMENT HISTORY -->
+  <div id="modal-bill-detail" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-xl w-full max-h-[90vh] overflow-y-auto border border-slate-200">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
+        <h3 id="detail-modal-title" class="text-base font-bold text-slate-900">Bill Details &amp; Payment History</h3>
+        <button type="button" class="close-modal p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100" data-target="modal-bill-detail">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="detail-modal-body" class="p-5 space-y-4 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRM ACTION (Replaces native confirm) -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 border border-slate-200 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-circle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="text-sm font-bold text-slate-900">Confirm Action</h3>
+          <p id="confirm-message" class="mt-1 text-xs text-slate-600"></p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="confirm-cancel" type="button" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50">Cancel</button>
+        <button id="confirm-ok" type="button" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-rose-600 text-white hover:bg-rose-700">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BULK EXCEL IMPORT & UPDATE -->
+  <div id="modal-bulk-excel" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border border-slate-200">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Bulk Import &amp; Update Sales Bills (Excel / CSV)</h3>
+          <p class="text-[11px] text-slate-500">Download the sample Excel file, fill or edit your bills, and upload to add new bills or update existing ones by Bill No.</p>
+        </div>
+        <button type="button" class="close-modal p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100" data-target="modal-bulk-excel">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="font-bold text-indigo-950">Step 1: Download Sample Excel Template</div>
+            <div class="text-[11px] text-indigo-800 mt-0.5">Includes exact column headers &amp; sample rows for Bills, Party, Mobile, GST, TDS, Discount &amp; GST Hold.</div>
+          </div>
+          <button id="btn-modal-download-sample" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="download" class="w-4 h-4"></i> Download Sample (.xlsx)
+          </button>
+        </div>
+
+        <div class="p-4 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-center space-y-2">
+          <div class="font-bold text-slate-800">Step 2: Upload Filled Excel (.xlsx / .xls) or CSV File</div>
+          <p class="text-[11px] text-slate-500">Matching <strong>Bill No</strong> updates the existing bill &amp; collection details; new Bill No creates a new bill &amp; party automatically.</p>
+          <label class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer shadow-sm">
+            <i data-lucide="upload" class="w-4 h-4"></i> Choose Excel / CSV File
+            <input id="input-bulk-excel-file" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+          </label>
+        </div>
+
+        <div id="bulk-preview-box" class="hidden space-y-3">
+          <div id="bulk-preview-summary" class="grid grid-cols-3 gap-2.5"></div>
+          <div class="max-h-52 overflow-y-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left text-[11px]">
+              <thead class="bg-slate-100 text-slate-600 uppercase sticky top-0">
+                <tr>
+                  <th class="px-3 py-2">Action</th>
+                  <th class="px-3 py-2">Bill No</th>
+                  <th class="px-3 py-2">Date</th>
+                  <th class="px-3 py-2">Party</th>
+                  <th class="px-3 py-2 text-right">Total</th>
+                  <th class="px-3 py-2 text-right">Received</th>
+                </tr>
+              </thead>
+              <tbody id="bulk-preview-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" class="close-modal px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50" data-target="modal-bulk-excel">Cancel</button>
+            <button id="btn-confirm-bulk-import" type="button" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm">Confirm Bulk Import &amp; Update</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'vyapar_ledger_v1';
+
+      // Bilingual Dictionary (English & Kannada)
+      const I18N = {
+        en: {
+          subtitle: 'Party-wise Sales, GST Recovery, TDS & Partial Payment Tracker',
+          newSale: '+ New Sale Bill',
+          recordPayment: 'Record Collection',
+          tabDashboard: 'Dashboard & Insights',
+          tabBills: 'Bill-Wise Report',
+          tabLedger: 'Party-Wise Ledger',
+          tabGst: 'GST Hold & Recovery',
+          kpiTotalSales: 'Total Sales (Incl. GST)',
+          kpiCollected: 'Net Collected (Bank/Cash)',
+          kpiTdsDisc: 'TDS & Discounts',
+          kpiPending: 'Total Pending',
+          kpiGstHeld: 'GST Held (To Recover)',
+          insightsTitle: 'Automated Collection Insights',
+          chartMonthlyTitle: 'Month-wise Sales vs Collection & Pending',
+          chartPartyTitle: 'Top Pending Parties (Outstanding)',
+          partySummaryTitle: 'Party-wise Pending Summary',
+          monthSummaryTitle: 'Month-wise Sales & Collection Summary',
+          billReportTitle: 'Bill-Wise Sales & Collection Register'
+        },
+        kn: {
+          subtitle: 'ಪಾರ್ಟಿ-ವೈಸ್ ಸೇಲ್ಸ್, ಜಿಎಸ್‌ಟಿ ರಿಕವರಿ, ಟಿಡಿಎಸ್ ಮತ್ತು ಪಾರ್ಶಿಯಲ್ ಪೇಮೆಂಟ್ ಟ್ರ್ಯಾಕರ್',
+          newSale: '+ ಹೊಸ ಸೇಲ್ ಬಿಲ್',
+          recordPayment: 'ಕಲೆಕ್ಷನ್ ನಮೂದಿಸಿ',
+          tabDashboard: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಮತ್ತು ರಿಪೋರ್ಟ್',
+          tabBills: 'ಬಿಲ್-ವೈಸ್ ರಿಪೋರ್ಟ್',
+          tabLedger: 'ಪಾರ್ಟಿ ಲೆಡ್ಜರ್',
+          tabGst: 'ಜಿಎಸ್‌ಟಿ ಹೋಲ್ಡ್ ಮತ್ತು ರಿಕವರಿ',
+          kpiTotalSales: 'ಒಟ್ಟು ಸೇಲ್ಸ್ (ಜಿಎಸ್‌ಟಿ ಸಹಿತ)',
+          kpiCollected: 'ಒಟ್ಟು ಕಲೆಕ್ಷನ್ (ಬ್ಯಾಂಕ್/ನಗದು)',
+          kpiTdsDisc: 'ಟಿಡಿಎಸ್ ಮತ್ತು ಡಿಸ್ಕೌಂಟ್',
+          kpiPending: 'ಬಾಕಿ ಮೊತ್ತ (Pending)',
+          kpiGstHeld: 'ಜಿಎಸ್‌ಟಿ ಹೋಲ್ಡ್ (ಬರಬೇಕಾದದ್ದು)',
+          insightsTitle: 'ಸ್ವಯಂಚಾಲಿತ ಕಲೆಕ್ಷನ್ ವಿಶ್ಲೇಷಣೆ (Insights)',
+          chartMonthlyTitle: 'ತಿಂಗಳುವಾರು ಸೇಲ್ಸ್ vs ಕಲೆಕ್ಷನ್ ಮತ್ತು ಬಾಕಿ',
+          chartPartyTitle: 'ಹೆಚ್ಚು ಬಾಕಿ ಇರುವ ಪಾರ್ಟಿಗಳು',
+          partySummaryTitle: 'ಪಾರ್ಟಿ-ವೈಸ್ ಬಾಕಿ ಸಾರಾಂಶ',
+          monthSummaryTitle: 'ತಿಂಗಳುವಾರು ಸೇಲ್ಸ್ ಮತ್ತು ಕಲೆಕ್ಷನ್ ಸಾರಾಂಶ',
+          billReportTitle: 'ಬಿಲ್-ವೈಸ್ ಸೇಲ್ಸ್ ಮತ್ತು ಕಲೆಕ್ಷನ್ ರಿಜಿಸ್ಟರ್'
+        }
+      };
+
+      // Realistic Demo Dataset (Indian B2B Ledger)
+      function getDemoData() {
+        return {
+          parties: [
+            { id: 'p1', name: 'Sri Venkateshwara Traders', mobile: '9845011223', altMobiles: [{ label: 'Accounts', number: '9845099887' }, { label: 'Office', number: '080-23451122' }], gstin: '29AABCS1429B1Z5', city: 'Bengaluru' },
+            { id: 'p2', name: 'Kaveri Infra & Builders', mobile: '9900144556', altMobiles: [{ label: 'Site Mgr', number: '9900188776' }], gstin: '29AAACK8821D1Z2', city: 'Mysuru' },
+            { id: 'p3', name: 'Nandi Logistics Pvt Ltd', mobile: '9880277889', gstin: '29AAACN4412E1Z9', city: 'Hubballi' },
+            { id: 'p4', name: 'Cauvery Agro Enterprises', mobile: '9740133445', gstin: '29AAACC7710F1Z1', city: 'Mandya' },
+            { id: 'p5', name: 'Metro Electricals & Hardwares', mobile: '9611255667', gstin: '29AABCM2231G1Z4', city: 'Tumakuru' },
+            { id: 'p6', name: 'Malnad Timber & Ply', mobile: '9448099112', gstin: '29AABCM9988H1Z8', city: 'Shivamogga' }
+          ],
+          bills: [
+            {
+              id: 'b1', date: '2026-08-12', billNo: 'INV-26-081', partyId: 'p1',
+              taxable: 120000, gstAmt: 21600, dueDate: '2026-09-11',
+              reason: 'Settled', notes: 'Full supply lot #14',
+              gstHoldAmt: 0, gstRecoveredAmt: 0,
+              payments: [
+                { id: 'pay1', date: '2026-09-05', received: 138000, tds: 2400, discount: 1200, mode: 'NEFT/RTGS', notes: '2% TDS u/s 194C + 1% CD' }
+              ]
+            },
+            {
+              id: 'b2', date: '2026-09-08', billNo: 'INV-26-094', partyId: 'p2',
+              taxable: 250000, gstAmt: 45000, dueDate: '2026-10-08',
+              reason: 'GST Hold (Pending GSTR-2B)', notes: 'Site Phase 2 material',
+              gstHoldAmt: 45000, gstRecoveredAmt: 0,
+              payments: [
+                { id: 'pay2', date: '2026-10-04', received: 245000, tds: 5000, discount: 0, mode: 'NEFT/RTGS', notes: 'Base paid; GST ₹45,000 held for GSTR-2B reflection' }
+              ]
+            },
+            {
+              id: 'b3', date: '2026-09-19', billNo: 'INV-26-102', partyId: 'p3',
+              taxable: 85000, gstAmt: 15300, dueDate: '2026-10-19',
+              reason: 'Partial Payment - Balance Promised', notes: 'Fleet maintenance supply',
+              gstHoldAmt: 0, gstRecoveredAmt: 0,
+              payments: [
+                { id: 'pay3', date: '2026-10-15', received: 50000, tds: 1700, discount: 0, mode: 'UPI', notes: 'First installment received' }
+              ]
+            },
+            {
+              id: 'b4', date: '2026-10-05', billNo: 'INV-26-115', partyId: 'p1',
+              taxable: 180000, gstAmt: 32400, dueDate: '2026-11-04',
+              reason: 'GST Hold (Pending GSTR-2B)', notes: 'October bulk dispatch',
+              gstHoldAmt: 32400, gstRecoveredAmt: 32400,
+              payments: [
+                { id: 'pay4', date: '2026-10-28', received: 176400, tds: 3600, discount: 0, mode: 'NEFT/RTGS', notes: 'Taxable paid, GST held initially' },
+                { id: 'pay5', date: '2026-11-18', received: 32400, tds: 0, discount: 0, mode: 'NEFT/RTGS', notes: 'Held GST recovered after GSTR-2B match' }
+              ]
+            },
+            {
+              id: 'b5', date: '2026-10-14', billNo: 'INV-26-121', partyId: 'p4',
+              taxable: 95000, gstAmt: 11400, dueDate: '2026-11-13',
+              reason: 'Rate / Quality Dispute', notes: '12% GST category; ₹4,000 rate diff claimed',
+              gstHoldAmt: 0, gstRecoveredAmt: 0,
+              payments: [
+                { id: 'pay6', date: '2026-11-02', received: 60000, tds: 0, discount: 2000, mode: 'Cheque', notes: 'Partial cheque + ₹2,000 short discount' }
+              ]
+            },
+            {
+              id: 'b6', date: '2026-10-26', billNo: 'INV-26-129', partyId: 'p5',
+              taxable: 140000, gstAmt: 25200, dueDate: '2026-11-10',
+              reason: 'Party Cashflow Delay', notes: 'Overdue > 15 days; follow-up promised Friday',
+              gstHoldAmt: 0, gstRecoveredAmt: 0,
+              payments: []
+            },
+            {
+              id: 'b7', date: '2026-11-04', billNo: 'INV-26-136', partyId: 'p2',
+              taxable: 160000, gstAmt: 28800, dueDate: '2026-12-04',
+              reason: 'GST Hold (Pending GSTR-2B)', notes: 'November lot; party holding GST',
+              gstHoldAmt: 28800, gstRecoveredAmt: 0,
+              payments: [
+                { id: 'pay7', date: '2026-11-20', received: 100000, tds: 3200, discount: 0, mode: 'NEFT/RTGS', notes: 'Part payment + 2% TDS' }
+              ]
+            },
+            {
+              id: 'b8', date: '2026-11-15', billNo: 'INV-26-142', partyId: 'p6',
+              taxable: 72000, gstAmt: 12960, dueDate: '2026-12-15',
+              reason: 'Credit Period Active', notes: '30 days credit',
+              gstHoldAmt: 0, gstRecoveredAmt: 0,
+              payments: []
+            }
+          ]
+        };
+      }
+
+      // State
+      let state = {
+        lang: 'en',
+        activeTab: 'dashboard',
+        selectedPartyId: 'p2',
+        data: loadState()
+      };
+
+      let monthlyChartInstance = null;
+      let partyChartInstance = null;
+      let confirmCallback = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.parties) && Array.isArray(parsed.bills)) {
+              return parsed;
+            }
+          }
+        } catch (e) { /* ignore storage errors */ }
+        return getDemoData();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+        } catch (e) { /* ignore storage errors */ }
+      }
+
+      // Formatting helpers
+      function fmtINR(num) {
+        const val = Number(num || 0);
+        return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+      }
+
+      function fmtINRDec(num) {
+        const val = Number(num || 0);
+        return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function fmtDate(iso) {
+        if (!iso) return '—';
+        const parts = iso.split('-');
+        if (parts.length !== 3) return iso;
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const m = months[parseInt(parts[1], 10) - 1] || parts[1];
+        return `${parts[2]} ${m} ${parts[0]}`;
+      }
+
+      function monthKey(iso) {
+        return iso ? iso.slice(0, 7) : '';
+      }
+
+      function fmtMonth(ym) {
+        if (!ym) return '';
+        const [y, m] = ym.split('-');
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return `${months[parseInt(m, 10) - 1] || m} ${y}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      const expandedContacts = new Set();
+
+      function getParty(partyId) {
+        return state.data.parties.find(p => p.id === partyId) || { id: partyId, name: 'Unknown Party', mobile: '', altMobiles: [], gstin: '', city: '' };
+      }
+
+      function getAllPartyMobilesText(p) {
+        const extras = Array.isArray(p.altMobiles) ? p.altMobiles.map(x => typeof x === 'string' ? x : `${x.label || ''} ${x.number || ''}`).join(' ') : '';
+        return `${p.mobile || ''} ${extras}`;
+      }
+
+      function renderPartyContactsHtml(p, contextKey) {
+        const extras = Array.isArray(p.altMobiles) ? p.altMobiles.filter(x => (typeof x === 'string' ? x : x.number)) : [];
+        const uid = `${contextKey}_${p.id}`;
+        const isShown = expandedContacts.has(uid);
+        let out = `<span class="font-medium text-slate-600">${escapeHtml(p.mobile || '—')}</span>`;
+        if (extras.length > 0) {
+          out += ` <button type="button" data-toggle-contacts="${uid}" class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 hover:bg-indigo-50 text-[10px] font-semibold text-indigo-700 border border-slate-200">${isShown ? 'Hide' : '+' + extras.length + ' more'}</button>`;
+          if (isShown) {
+            out += `<div class="mt-1 space-y-0.5 pl-2 border-l-2 border-indigo-200 text-[11px] text-slate-600">` +
+              extras.map(x => {
+                const lbl = typeof x === 'string' ? '' : (x.label ? `<span class="font-semibold text-slate-700">${escapeHtml(x.label)}:</span> ` : '');
+                const num = typeof x === 'string' ? x : x.number;
+                return `<div>${lbl}${escapeHtml(num)}</div>`;
+              }).join('') +
+              `</div>`;
+          }
+        }
+        return out;
+      }
+
+      function computeBillStats(bill) {
+        const totalBill = Number(bill.taxable || 0) + Number(bill.gstAmt || 0);
+        const payments = Array.isArray(bill.payments) ? bill.payments : [];
+        let received = 0, tds = 0, discount = 0;
+        payments.forEach(p => {
+          received += Number(p.received || 0);
+          tds += Number(p.tds || 0);
+          discount += Number(p.discount || 0);
+        });
+        const settled = received + tds + discount;
+        const pending = Math.max(0, totalBill - settled);
+        const activeGstHold = Math.max(0, Number(bill.gstHoldAmt || 0) - Number(bill.gstRecoveredAmt || 0));
+        const today = new Date().toISOString().slice(0, 10);
+        const isOverdue = pending > 0.01 && bill.dueDate && bill.dueDate < today;
+
+        let status = 'Unpaid';
+        if (pending <= 0.01) {
+          status = 'Paid';
+        } else if (activeGstHold > 0.01) {
+          status = 'GST Held';
+        } else if (isOverdue) {
+          status = 'Overdue';
+        } else if (settled > 0.01) {
+          status = 'Partial';
+        }
+
+        const latestPayDate = payments.length
+          ? payments.slice().sort((a, b) => b.date.localeCompare(a.date))[0].date
+          : '';
+
+        return {
+          totalBill,
+          received,
+          tds,
+          discount,
+          settled,
+          pending,
+          activeGstHold,
+          isOverdue,
+          status,
+          latestPayDate,
+          paymentCount: payments.length
+        };
+      }
+
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const colors = type === 'error'
+          ? 'bg-rose-600 text-white'
+          : type === 'info'
+            ? 'bg-slate-800 text-white'
+            : 'bg-emerald-600 text-white';
+        const el = document.createElement('div');
+        el.className = `px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transition-all ${colors}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.classList.add('opacity-0');
+          setTimeout(() => el.remove(), 300);
+        }, 2800);
+      }
+
+      function openConfirm(title, message, onConfirm) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        confirmCallback = onConfirm;
+        document.getElementById('modal-confirm').classList.remove('hidden');
+      }
+
+      // Render KPIs
+      function renderKPIs() {
+        let totalTaxable = 0, totalGst = 0, totalSales = 0;
+        let totalRec = 0, totalTds = 0, totalDisc = 0, totalPending = 0, totalGstHeld = 0;
+        let pendingBillsCount = 0, gstHeldCount = 0;
+
+        state.data.bills.forEach(b => {
+          const s = computeBillStats(b);
+          totalTaxable += Number(b.taxable || 0);
+          totalGst += Number(b.gstAmt || 0);
+          totalSales += s.totalBill;
+          totalRec += s.received;
+          totalTds += s.tds;
+          totalDisc += s.discount;
+          totalPending += s.pending;
+          totalGstHeld += s.activeGstHold;
+          if (s.pending > 0.01) pendingBillsCount++;
+          if (s.activeGstHold > 0.01) gstHeldCount++;
+        });
+
+        const eff = totalSales > 0 ? Math.round(((totalRec + totalTds + totalDisc) / totalSales) * 100) : 0;
+
+        document.getElementById('kpi-sales').textContent = fmtINR(totalSales);
+        document.getElementById('kpi-sales-sub').textContent = `Taxable: ${fmtINR(totalTaxable)} · GST: ${fmtINR(totalGst)}`;
+        document.getElementById('kpi-collected').textContent = fmtINR(totalRec);
+        document.getElementById('kpi-collected-sub').textContent = `${eff}% overall settlement rate`;
+        document.getElementById('kpi-tds-disc').textContent = fmtINR(totalTds + totalDisc);
+        document.getElementById('kpi-tds-disc-sub').textContent = `TDS: ${fmtINR(totalTds)} · Disc: ${fmtINR(totalDisc)}`;
+        document.getElementById('kpi-pending').textContent = fmtINR(totalPending);
+        document.getElementById('kpi-pending-sub').textContent = `${pendingBillsCount} bill(s) pending`;
+        document.getElementById('kpi-gst-held').textContent = fmtINR(totalGstHeld);
+        document.getElementById('kpi-gst-held-sub').textContent = `${gstHeldCount} bill(s) with GST hold`;
+        document.getElementById('badge-gst-held').textContent = gstHeldCount;
+      }
+
+      // Compute Party & Month Summaries
+      function getPartySummaries() {
+        const map = {};
+        state.data.parties.forEach(p => {
+          map[p.id] = { party: p, billed: 0, gst: 0, received: 0, tds: 0, discount: 0, pending: 0, gstHold: 0, billCount: 0 };
+        });
+        state.data.bills.forEach(b => {
+          if (!map[b.partyId]) {
+            map[b.partyId] = { party: getParty(b.partyId), billed: 0, gst: 0, received: 0, tds: 0, discount: 0, pending: 0, gstHold: 0, billCount: 0 };
+          }
+          const s = computeBillStats(b);
+          const row = map[b.partyId];
+          row.billed += s.totalBill;
+          row.gst += Number(b.gstAmt || 0);
+          row.received += s.received;
+          row.tds += s.tds;
+          row.discount += s.discount;
+          row.pending += s.pending;
+          row.gstHold += s.activeGstHold;
+          row.billCount++;
+        });
+        return Object.values(map).sort((a, b) => b.pending - a.pending);
+      }
+
+      function getMonthSummaries() {
+        const map = {};
+        state.data.bills.forEach(b => {
+          const mk = monthKey(b.date);
+          if (!mk) return;
+          if (!map[mk]) {
+            map[mk] = { month: mk, sales: 0, received: 0, tdsDisc: 0, pending: 0, gstHold: 0, count: 0 };
+          }
+          const s = computeBillStats(b);
+          map[mk].sales += s.totalBill;
+          map[mk].received += s.received;
+          map[mk].tdsDisc += (s.tds + s.discount);
+          map[mk].pending += s.pending;
+          map[mk].gstHold += s.activeGstHold;
+          map[mk].count++;
+        });
+        return Object.values(map).sort((a, b) => a.month.localeCompare(b.month));
+      }
+
+      // Render Dashboard
+      function renderDashboard() {
+        const partyRows = getPartySummaries();
+        const monthRows = getMonthSummaries();
+
+        // Automated Insights
+        const topParty = partyRows.find(r => r.pending > 0);
+        const topPendingMonth = monthRows.slice().sort((a, b) => b.pending - a.pending)[0];
+        const totalGstHeld = partyRows.reduce((sum, r) => sum + r.gstHold, 0);
+        const overdueBills = state.data.bills.filter(b => computeBillStats(b).status === 'Overdue');
+        const overdueAmt = overdueBills.reduce((sum, b) => sum + computeBillStats(b).pending, 0);
+
+        const insights = [
+          {
+            label: 'Highest Pending Party',
+            value: topParty ? `${topParty.party.name}` : 'All Settled!',
+            sub: topParty ? `${fmtINR(topParty.pending)} pending (${fmtINR(topParty.gstHold)} GST hold)` : 'Zero outstanding balance',
+            icon: 'user-check',
+            color: 'text-amber-300'
+          },
+          {
+            label: 'Peak Pending Month',
+            value: topPendingMonth && topPendingMonth.pending > 0 ? fmtMonth(topPendingMonth.month) : 'None',
+            sub: topPendingMonth && topPendingMonth.pending > 0 ? `${fmtINR(topPendingMonth.pending)} still uncollected` : 'All monthly bills cleared',
+            icon: 'calendar-clock',
+            color: 'text-sky-300'
+          },
+          {
+            label: 'GST Hold & Overdue Alert',
+            value: `${fmtINR(totalGstHeld)} GST Held`,
+            sub: overdueBills.length > 0 ? `${overdueBills.length} overdue bill(s) totaling ${fmtINR(overdueAmt)}` : 'No overdue bills right now',
+            icon: 'shield-alert',
+            color: 'text-rose-300'
+          }
+        ];
+
+        const insightsEl = document.getElementById('automated-insights-grid');
+        insightsEl.innerHTML = insights.map(ins => `
+          <div class="rounded-xl bg-white/10 border border-white/10 p-3.5 backdrop-blur-sm">
+            <div class="flex items-center justify-between text-[11px] text-slate-300 font-medium">
+              <span>${escapeHtml(ins.label)}</span>
+              <i data-lucide="${ins.icon}" class="w-4 h-4 ${ins.color}"></i>
+            </div>
+            <div class="mt-1.5 text-sm sm:text-base font-bold text-white truncate">${escapeHtml(ins.value)}</div>
+            <div class="mt-0.5 text-[11px] text-slate-300">${escapeHtml(ins.sub)}</div>
+          </div>
+        `).join('');
+
+        // Party-wise Pending Table
+        const pBody = document.getElementById('dashboard-party-summary-body');
+        if (partyRows.length === 0) {
+          pBody.innerHTML = '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">No parties added yet.</td></tr>';
+        } else {
+          pBody.innerHTML = partyRows.map(r => `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="px-4 py-3">
+                <div class="font-semibold text-slate-900">${escapeHtml(r.party.name)}</div>
+                <div class="text-[11px] text-slate-500">${renderPartyContactsHtml(r.party, 'dash')}</div>
+              </td>
+              <td class="px-4 py-3 text-right tabular-nums text-slate-700">${fmtINR(r.billed)}</td>
+              <td class="px-4 py-3 text-right tabular-nums font-bold ${r.pending > 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmtINR(r.pending)}</td>
+              <td class="px-4 py-3 text-right tabular-nums ${r.gstHold > 0 ? 'text-amber-700 font-semibold' : 'text-slate-400'}">${r.gstHold > 0 ? fmtINR(r.gstHold) : '—'}</td>
+              <td class="px-4 py-3 text-right">
+                <button type="button" data-open-ledger="${r.party.id}" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold text-[11px]">Ledger</button>
+              </td>
+            </tr>
+          `).join('');
+        }
+
+        // Month-wise Summary Table
+        const mBody = document.getElementById('dashboard-month-summary-body');
+        if (monthRows.length === 0) {
+          mBody.innerHTML = '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">No sales recorded yet.</td></tr>';
+        } else {
+          mBody.innerHTML = monthRows.slice().reverse().map(m => `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="px-4 py-3 font-semibold text-slate-900">${fmtMonth(m.month)} <span class="text-[11px] font-normal text-slate-400">(${m.count})</span></td>
+              <td class="px-4 py-3 text-right tabular-nums text-slate-700">${fmtINR(m.sales)}</td>
+              <td class="px-4 py-3 text-right tabular-nums text-emerald-700 font-medium">${fmtINR(m.received)}</td>
+              <td class="px-4 py-3 text-right tabular-nums text-slate-500">${fmtINR(m.tdsDisc)}</td>
+              <td class="px-4 py-3 text-right tabular-nums font-bold ${m.pending > 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmtINR(m.pending)}</td>
+            </tr>
+          `).join('');
+        }
+
+        // Charts
+        renderCharts(monthRows, partyRows);
+      }
+
+      function renderCharts(monthRows, partyRows) {
+        if (typeof Chart === 'undefined') return;
+
+        const ctxM = document.getElementById('chart-monthly').getContext('2d');
+        if (monthlyChartInstance) monthlyChartInstance.destroy();
+        monthlyChartInstance = new Chart(ctxM, {
+          type: 'bar',
+          data: {
+            labels: monthRows.map(m => fmtMonth(m.month)),
+            datasets: [
+              { label: 'Collected (Bank/Cash)', data: monthRows.map(m => m.received), backgroundColor: '#10b981', borderRadius: 6 },
+              { label: 'TDS & Discount', data: monthRows.map(m => m.tdsDisc), backgroundColor: '#38bdf8', borderRadius: 6 },
+              { label: 'Pending', data: monthRows.map(m => m.pending), backgroundColor: '#f43f5e', borderRadius: 6 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+            scales: {
+              x: { stacked: true, grid: { display: false } },
+              y: { stacked: true, ticks: { callback: v => '₹' + (v >= 1000 ? (v / 1000) + 'k' : v) } }
+            }
+          }
+        });
+
+        const topPending = partyRows.filter(r => r.pending > 0).slice(0, 6);
+        const ctxP = document.getElementById('chart-party-pending').getContext('2d');
+        if (partyChartInstance) partyChartInstance.destroy();
+        partyChartInstance = new Chart(ctxP, {
+          type: 'bar',
+          data: {
+            labels: topPending.map(r => r.party.name.length > 20 ? r.party.name.slice(0, 18) + '…' : r.party.name),
+            datasets: [
+              { label: 'Normal Pending', data: topPending.map(r => Math.max(0, r.pending - r.gstHold)), backgroundColor: '#f43f5e', borderRadius: 6 },
+              { label: 'GST Hold', data: topPending.map(r => r.gstHold), backgroundColor: '#f59e0b', borderRadius: 6 }
+            ]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+            scales: {
+              x: { stacked: true, ticks: { callback: v => '₹' + (v >= 1000 ? (v / 1000) + 'k' : v) } },
+              y: { stacked: true, grid: { display: false } }
+            }
+          }
+        });
+      }
+
+      // Render Bill-Wise Report
+      function populateFilterDropdowns() {
+        const partySel = document.getElementById('filter-party');
+        const curP = partySel.value;
+        partySel.innerHTML = '<option value="">All Parties</option>' +
+          state.data.parties.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+        partySel.value = curP;
+
+        const monthSel = document.getElementById('filter-month');
+        const curM = monthSel.value;
+        const months = Array.from(new Set(state.data.bills.map(b => monthKey(b.date)).filter(Boolean))).sort().reverse();
+        monthSel.innerHTML = '<option value="">All Months</option>' +
+          months.map(m => `<option value="${m}">${fmtMonth(m)}</option>`).join('');
+        monthSel.value = curM;
+      }
+
+      function statusBadge(status) {
+        const styles = {
+          'Paid': 'bg-emerald-100 text-emerald-800 border-emerald-200',
+          'Partial': 'bg-sky-100 text-sky-800 border-sky-200',
+          'GST Held': 'bg-amber-100 text-amber-800 border-amber-200',
+          'Overdue': 'bg-rose-100 text-rose-800 border-rose-200',
+          'Unpaid': 'bg-slate-100 text-slate-700 border-slate-200'
+        };
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${styles[status] || styles.Unpaid}">${escapeHtml(status)}</span>`;
+      }
+
+      function renderBillsTable() {
+        populateFilterDropdowns();
+        const search = document.getElementById('filter-search').value.trim().toLowerCase();
+        const fParty = document.getElementById('filter-party').value;
+        const fMonth = document.getElementById('filter-month').value;
+        const fStatus = document.getElementById('filter-status').value;
+        const onlyPending = document.getElementById('filter-only-pending').checked;
+        const onlyGstHold = document.getElementById('filter-only-gst-hold').checked;
+
+        const filtered = state.data.bills.filter(b => {
+          const p = getParty(b.partyId);
+          const s = computeBillStats(b);
+          if (fParty && b.partyId !== fParty) return false;
+          if (fMonth && monthKey(b.date) !== fMonth) return false;
+          if (fStatus && s.status !== fStatus) return false;
+          if (onlyPending && s.pending <= 0.01) return false;
+          if (onlyGstHold && s.activeGstHold <= 0.01) return false;
+          if (search) {
+            const hay = `${b.billNo} ${p.name} ${getAllPartyMobilesText(p)} ${b.reason} ${b.notes}`.toLowerCase();
+            if (!hay.includes(search)) return false;
+          }
+          return true;
+        }).sort((a, b) => b.date.localeCompare(a.date));
+
+        const tbody = document.getElementById('bills-table-body');
+        const tfoot = document.getElementById('bills-table-foot');
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="11" class="px-4 py-8 text-center text-slate-400">No matching bills found.</td></tr>';
+          tfoot.innerHTML = '';
+          return;
+        }
+
+        let sumTax = 0, sumGst = 0, sumTotal = 0, sumRec = 0, sumTdsDisc = 0, sumPend = 0;
+
+        tbody.innerHTML = filtered.map(b => {
+          const p = getParty(b.partyId);
+          const s = computeBillStats(b);
+          sumTax += Number(b.taxable || 0);
+          sumGst += Number(b.gstAmt || 0);
+          sumTotal += s.totalBill;
+          sumRec += s.received;
+          sumTdsDisc += (s.tds + s.discount);
+          sumPend += s.pending;
+
+          const payDatesHtml = s.paymentCount === 0
+            ? '<span class="text-slate-400">No payment</span>'
+            : `<div>${fmtDate(s.latestPayDate)}</div>${s.paymentCount > 1 ? `<div class="text-[10px] text-indigo-600 font-semibold">${s.paymentCount} installments</div>` : ''}`;
+
+          return `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="px-3.5 py-3 whitespace-nowrap">
+                <div class="font-bold text-slate-900">${escapeHtml(b.billNo)}</div>
+                <div class="text-[11px] text-slate-500">${fmtDate(b.date)}</div>
+              </td>
+              <td class="px-3.5 py-3">
+                <button type="button" data-open-ledger="${p.id}" class="font-semibold text-indigo-700 hover:underline text-left">${escapeHtml(p.name)}</button>
+                <div class="text-[11px] text-slate-500">${renderPartyContactsHtml(p, 'bill_' + b.id)}</div>
+              </td>
+              <td class="px-3.5 py-3 text-right tabular-nums text-slate-700">${fmtINR(b.taxable)}</td>
+              <td class="px-3.5 py-3 text-right tabular-nums text-slate-600">${fmtINR(b.gstAmt)}</td>
+              <td class="px-3.5 py-3 text-right tabular-nums font-semibold text-slate-900">${fmtINR(s.totalBill)}</td>
+              <td class="px-3.5 py-3 whitespace-nowrap">${payDatesHtml}</td>
+              <td class="px-3.5 py-3 text-right tabular-nums font-medium text-emerald-700">${fmtINR(s.received)}</td>
+              <td class="px-3.5 py-3 text-right tabular-nums text-slate-600">
+                <div>${fmtINR(s.tds + s.discount)}</div>
+                ${(s.tds > 0 || s.discount > 0) ? `<div class="text-[10px] text-slate-400">T:${fmtINR(s.tds)} D:${fmtINR(s.discount)}</div>` : ''}
+              </td>
+              <td class="px-3.5 py-3 text-right tabular-nums font-bold ${s.pending > 0 ? 'text-rose-600' : 'text-emerald-600'}">
+                <div>${fmtINR(s.pending)}</div>
+                ${s.activeGstHold > 0 ? `<div class="text-[10px] text-amber-700 font-semibold">GST Hold: ${fmtINR(s.activeGstHold)}</div>` : ''}
+              </td>
+              <td class="px-3.5 py-3 max-w-[180px]">
+                <div class="mb-1">${statusBadge(s.status)}</div>
+                <div class="text-[11px] text-slate-600 truncate" title="${escapeHtml(b.reason || b.notes)}">${escapeHtml(b.reason || b.notes || '—')}</div>
+              </td>
+              <td class="px-3.5 py-3 text-right whitespace-nowrap no-print">
+                <div class="inline-flex items-center gap-1">
+                  <button type="button" data-view-bill="${b.id}" class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50" title="View History"><i data-lucide="eye" class="w-4 h-4"></i></button>
+                  ${s.pending > 0.01 ? `<button type="button" data-pay-bill="${b.id}" class="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50" title="Record Payment"><i data-lucide="indian-rupee" class="w-4 h-4"></i></button>` : ''}
+                  <button type="button" data-edit-bill="${b.id}" class="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50" title="Edit Bill"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                  <button type="button" data-delete-bill="${b.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="Delete Bill"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        tfoot.innerHTML = `
+          <tr>
+            <td colspan="2" class="px-3.5 py-3 text-xs">Total (${filtered.length} bills)</td>
+            <td class="px-3.5 py-3 text-right tabular-nums">${fmtINR(sumTax)}</td>
+            <td class="px-3.5 py-3 text-right tabular-nums">${fmtINR(sumGst)}</td>
+            <td class="px-3.5 py-3 text-right tabular-nums">${fmtINR(sumTotal)}</td>
+            <td class="px-3.5 py-3"></td>
+            <td class="px-3.5 py-3 text-right tabular-nums text-emerald-700">${fmtINR(sumRec)}</td>
+            <td class="px-3.5 py-3 text-right tabular-nums">${fmtINR(sumTdsDisc)}</td>
+            <td class="px-3.5 py-3 text-right tabular-nums text-rose-600">${fmtINR(sumPend)}</td>
+            <td colspan="2"></td>
+          </tr>
+        `;
+      }
+
+      // Render Party-Wise Ledger
+      function renderPartyLedger() {
+        const sel = document.getElementById('ledger-party-select');
+        const q = (document.getElementById('ledger-party-search')?.value || '').trim().toLowerCase();
+        const matchingParties = q
+          ? state.data.parties.filter(p => `${p.name} ${p.mobile} ${p.city || ''}`.toLowerCase().includes(q))
+          : state.data.parties;
+        const listToUse = matchingParties.length > 0 ? matchingParties : state.data.parties;
+        sel.innerHTML = listToUse.map(p => `<option value="${p.id}">${escapeHtml(p.name)} (${escapeHtml(p.mobile || 'No Mobile')})</option>`).join('');
+        if (!listToUse.some(p => p.id === state.selectedPartyId) && listToUse.length > 0) {
+          state.selectedPartyId = listToUse[0].id;
+        }
+        sel.value = state.selectedPartyId;
+
+        const party = getParty(state.selectedPartyId);
+        const partyBills = state.data.bills.filter(b => b.partyId === party.id);
+
+        let billed = 0, gst = 0, received = 0, tds = 0, discount = 0, pending = 0, gstHold = 0;
+        const entries = [];
+
+        partyBills.forEach(b => {
+          const s = computeBillStats(b);
+          billed += s.totalBill;
+          gst += Number(b.gstAmt || 0);
+          received += s.received;
+          tds += s.tds;
+          discount += s.discount;
+          pending += s.pending;
+          gstHold += s.activeGstHold;
+
+          entries.push({
+            date: b.date,
+            sortOrder: 1,
+            ref: b.billNo,
+            details: `Sale Bill (Taxable ${fmtINR(b.taxable)} + GST ${fmtINR(b.gstAmt)})${b.notes ? ' · ' + b.notes : ''}`,
+            debit: s.totalBill,
+            credit: 0
+          });
+
+          (b.payments || []).forEach(pay => {
+            const totalCr = Number(pay.received || 0) + Number(pay.tds || 0) + Number(pay.discount || 0);
+            const parts = [];
+            if (pay.received > 0) parts.push(`Rec: ${fmtINR(pay.received)} (${pay.mode})`);
+            if (pay.tds > 0) parts.push(`TDS: ${fmtINR(pay.tds)}`);
+            if (pay.discount > 0) parts.push(`Disc: ${fmtINR(pay.discount)}`);
+            if (pay.notes) parts.push(pay.notes);
+            entries.push({
+              date: pay.date,
+              sortOrder: 2,
+              ref: `Pay vs ${b.billNo}`,
+              details: parts.join(' · '),
+              debit: 0,
+              credit: totalCr
+            });
+          });
+        });
+
+        entries.sort((a, b) => a.date.localeCompare(b.date) || a.sortOrder - b.sortOrder);
+
+        document.getElementById('ledger-party-header').innerHTML = `
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-lg font-bold text-slate-900">${escapeHtml(party.name)}</h2>
+                <button type="button" data-edit-party="${party.id}" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 text-[11px] font-semibold border border-slate-200">Edit Contacts</button>
+              </div>
+              <div class="mt-1.5 flex flex-wrap items-start gap-3 text-xs text-slate-600">
+                <span class="inline-flex items-start gap-1"><i data-lucide="phone" class="w-3.5 h-3.5 text-indigo-600 mt-0.5"></i> <span>${renderPartyContactsHtml(party, 'ledger')}</span></span>
+                ${party.gstin ? `<span class="inline-flex items-center gap-1"><i data-lucide="file-text" class="w-3.5 h-3.5 text-slate-400"></i> GSTIN: ${escapeHtml(party.gstin)}</span>` : ''}
+                ${party.city ? `<span class="inline-flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400"></i> ${escapeHtml(party.city)}</span>` : ''}
+              </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-right">
+              <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[10px] uppercase text-slate-500 font-semibold">Total Billed</div>
+                <div class="text-sm font-bold text-slate-900 tabular-nums">${fmtINR(billed)}</div>
+              </div>
+              <div class="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200">
+                <div class="text-[10px] uppercase text-emerald-700 font-semibold">Collected</div>
+                <div class="text-sm font-bold text-emerald-700 tabular-nums">${fmtINR(received)}</div>
+              </div>
+              <div class="px-3 py-2 rounded-xl bg-sky-50 border border-sky-200">
+                <div class="text-[10px] uppercase text-sky-700 font-semibold">TDS + Disc</div>
+                <div class="text-sm font-bold text-sky-700 tabular-nums">${fmtINR(tds + discount)}</div>
+              </div>
+              <div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200">
+                <div class="text-[10px] uppercase text-amber-800 font-semibold">GST Hold</div>
+                <div class="text-sm font-bold text-amber-700 tabular-nums">${fmtINR(gstHold)}</div>
+              </div>
+              <div class="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200">
+                <div class="text-[10px] uppercase text-rose-700 font-semibold">Net Pending</div>
+                <div class="text-sm font-bold text-rose-600 tabular-nums">${fmtINR(pending)}</div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('ledger-entry-count').textContent = `${entries.length} ledger entries`;
+
+        let running = 0;
+        const tbody = document.getElementById('ledger-statement-body');
+        if (entries.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No transactions for this party yet.</td></tr>';
+        } else {
+          tbody.innerHTML = entries.map(e => {
+            running += (e.debit - e.credit);
+            return `
+              <tr class="hover:bg-slate-50 transition">
+                <td class="px-4 py-3 whitespace-nowrap text-slate-600">${fmtDate(e.date)}</td>
+                <td class="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(e.ref)}</td>
+                <td class="px-4 py-3 text-slate-600">${escapeHtml(e.details)}</td>
+                <td class="px-4 py-3 text-right tabular-nums font-medium text-slate-900">${e.debit > 0 ? fmtINR(e.debit) : '—'}</td>
+                <td class="px-4 py-3 text-right tabular-nums font-medium text-emerald-700">${e.credit > 0 ? fmtINR(e.credit) : '—'}</td>
+                <td class="px-4 py-3 text-right tabular-nums font-bold ${running > 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmtINR(running)}</td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
+
+      // Render GST Hold & Recovery Tab
+      function renderGstTab() {
+        let totalGstBilled = 0, activeHeld = 0, recovered = 0;
+        const holdBills = [];
+
+        state.data.bills.forEach(b => {
+          totalGstBilled += Number(b.gstAmt || 0);
+          const held = Number(b.gstHoldAmt || 0);
+          const rec = Number(b.gstRecoveredAmt || 0);
+          if (held > 0 || rec > 0) {
+            activeHeld += Math.max(0, held - rec);
+            recovered += rec;
+            holdBills.push(b);
+          }
+        });
+
+        document.getElementById('gst-tab-billed').textContent = fmtINR(totalGstBilled);
+        document.getElementById('gst-tab-held').textContent = fmtINR(activeHeld);
+        document.getElementById('gst-tab-recovered').textContent = fmtINR(recovered);
+
+        const tbody = document.getElementById('gst-hold-table-body');
+        if (holdBills.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">No GST holds recorded.</td></tr>';
+          return;
+        }
+
+        const gq = (document.getElementById('gst-search-input')?.value || '').trim().toLowerCase();
+        const filteredHoldBills = gq
+          ? holdBills.filter(b => {
+              const p = getParty(b.partyId);
+              return `${b.billNo} ${p.name} ${p.mobile} ${b.reason || ''}`.toLowerCase().includes(gq);
+            })
+          : holdBills;
+        if (filteredHoldBills.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">No matching GST hold bills found.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = filteredHoldBills.map(b => {
+          const p = getParty(b.partyId);
+          const active = Math.max(0, Number(b.gstHoldAmt || 0) - Number(b.gstRecoveredAmt || 0));
+          const isRecovered = active <= 0.01;
+          return `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="px-4 py-3 whitespace-nowrap">
+                <div class="font-bold text-slate-900">${escapeHtml(b.billNo)}</div>
+                <div class="text-[11px] text-slate-500">${fmtDate(b.date)}</div>
+              </td>
+              <td class="px-4 py-3">
+                <div class="font-semibold text-slate-900">${escapeHtml(p.name)}</div>
+                <div class="text-[11px] text-slate-500">${escapeHtml(p.mobile || '—')}</div>
+              </td>
+              <td class="px-4 py-3 text-right tabular-nums text-slate-700">${fmtINR(b.gstAmt)}</td>
+              <td class="px-4 py-3 text-right tabular-nums font-bold ${isRecovered ? 'text-emerald-700' : 'text-amber-700'}">${fmtINR(isRecovered ? b.gstRecoveredAmt : active)}</td>
+              <td class="px-4 py-3 text-slate-600">${escapeHtml(b.reason || 'GST Hold')}</td>
+              <td class="px-4 py-3">
+                ${isRecovered
+                  ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Recovered</span>'
+                  : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Pending Recovery</span>'}
+              </td>
+              <td class="px-4 py-3 text-right">
+                ${isRecovered
+                  ? `<button type="button" data-view-bill="${b.id}" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold">View</button>`
+                  : `<button type="button" data-recover-gst="${b.id}" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">Recover GST</button>`}
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // Master Render
+      function renderAll() {
+        renderKPIs();
+        if (state.activeTab === 'dashboard') renderDashboard();
+        if (state.activeTab === 'bills') renderBillsTable();
+        if (state.activeTab === 'ledger') renderPartyLedger();
+        if (state.activeTab === 'gst') renderGstTab();
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+
+      // Tab Switching
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          const active = btn.dataset.tab === tabName;
+          btn.classList.toggle('border-indigo-600', active);
+          btn.classList.toggle('text-indigo-600', active);
+          btn.classList.toggle('font-semibold', active);
+          btn.classList.toggle('border-transparent', !active);
+          btn.classList.toggle('text-slate-600', !active);
+        });
+        document.querySelectorAll('.tab-view').forEach(sec => {
+          sec.classList.toggle('hidden', sec.id !== `view-${tabName}`);
+        });
+        renderAll();
+      }
+
+      // Language Toggle
+      function applyLanguage() {
+        const dict = I18N[state.lang];
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          const key = el.dataset.i18n;
+          if (dict[key]) el.textContent = dict[key];
+        });
+      }
+
+      // Sale Modal Logic & Searchable Customer Picker
+      function setSaleParty(partyId) {
+        const partyIdInput = document.getElementById('sale-party-id');
+        const searchInput = document.getElementById('sale-party-search');
+        const clearBtn = document.getElementById('sale-party-clear');
+        const dropdown = document.getElementById('sale-party-dropdown');
+        if (!partyId) {
+          partyIdInput.value = '';
+          searchInput.value = '';
+          clearBtn.classList.add('hidden');
+          return;
+        }
+        const p = getParty(partyId);
+        partyIdInput.value = p.id;
+        searchInput.value = `${p.name}${p.mobile ? ' (' + p.mobile + ')' : ''}`;
+        clearBtn.classList.remove('hidden');
+        dropdown.classList.add('hidden');
+      }
+
+      function renderSalePartyDropdown(query = '') {
+        const dropdown = document.getElementById('sale-party-dropdown');
+        const q = query.trim().toLowerCase();
+        const matches = q
+          ? state.data.parties.filter(p => `${p.name} ${p.mobile || ''} ${p.gstin || ''} ${p.city || ''}`.toLowerCase().includes(q))
+          : state.data.parties;
+
+        let htmlOut = matches.map(p => `
+          <button type="button" data-pick-sale-party="${p.id}" class="w-full px-3 py-2.5 text-left hover:bg-indigo-50 flex items-center justify-between gap-2 text-xs">
+            <div>
+              <div class="font-semibold text-slate-900">${escapeHtml(p.name)}</div>
+              <div class="text-[11px] text-slate-500">${escapeHtml(p.mobile || 'No mobile')}${p.gstin ? ' · ' + escapeHtml(p.gstin) : ''}</div>
+            </div>
+            ${p.city ? `<span class="text-[10px] text-slate-400 shrink-0">${escapeHtml(p.city)}</span>` : ''}
+          </button>
+        `).join('');
+
+        if (matches.length === 0) {
+          htmlOut = `
+            <div class="px-3 py-3 text-xs text-slate-500 text-center">No customer found matching "${escapeHtml(query)}"</div>
+            <button type="button" id="btn-dropdown-quick-add" class="w-full px-3 py-2.5 text-center text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100">+ Quick Add "${escapeHtml(query)}"</button>
+          `;
+        }
+        dropdown.innerHTML = htmlOut;
+        dropdown.classList.remove('hidden');
+      }
+
+      function openSaleModal(editBillId = null, preselectPartyId = null) {
+        const form = document.getElementById('form-sale');
+        form.reset();
+        document.getElementById('quick-party-box').classList.add('hidden');
+        document.getElementById('sale-party-dropdown').classList.add('hidden');
+
+        if (editBillId) {
+          const b = state.data.bills.find(x => x.id === editBillId);
+          if (!b) return;
+          document.getElementById('modal-sale-title').textContent = `Edit Sale Bill — ${b.billNo}`;
+          document.getElementById('sale-edit-id').value = b.id;
+          document.getElementById('sale-date').value = b.date;
+          document.getElementById('sale-bill-no').value = b.billNo;
+          setSaleParty(b.partyId);
+          document.getElementById('sale-taxable').value = b.taxable;
+          document.getElementById('sale-gst-rate').value = 'custom';
+          document.getElementById('sale-gst-amt').value = b.gstAmt;
+          document.getElementById('sale-due-date').value = b.dueDate || '';
+          document.getElementById('sale-reason').value = b.reason || '';
+          document.getElementById('sale-notes').value = b.notes || '';
+        } else {
+          document.getElementById('modal-sale-title').textContent = 'Record New Sale Bill';
+          document.getElementById('sale-edit-id').value = '';
+          const today = new Date().toISOString().slice(0, 10);
+          document.getElementById('sale-date').value = today;
+          const nextNum = 100 + state.data.bills.length + 1;
+          document.getElementById('sale-bill-no').value = `INV-26-${nextNum}`;
+          const due = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+          document.getElementById('sale-due-date').value = due;
+          if (preselectPartyId && state.data.parties.some(p => p.id === preselectPartyId)) {
+            setSaleParty(preselectPartyId);
+          } else {
+            setSaleParty('');
+          }
+        }
+        updateSalePreview();
+        document.getElementById('modal-sale').classList.remove('hidden');
+      }
+
+      function updateSalePreview() {
+        const taxable = parseFloat(document.getElementById('sale-taxable').value) || 0;
+        const rateVal = document.getElementById('sale-gst-rate').value;
+        const gstInput = document.getElementById('sale-gst-amt');
+        if (rateVal !== 'custom') {
+          const rate = parseFloat(rateVal) || 0;
+          gstInput.value = ((taxable * rate) / 100).toFixed(2);
+        }
+        const gstAmt = parseFloat(gstInput.value) || 0;
+        document.getElementById('sale-total-preview').textContent = fmtINRDec(taxable + gstAmt);
+      }
+
+      // Payment Modal Logic & Searchable Bill Picker
+      function setPayBill(billId, recoverGst = false) {
+        const idInput = document.getElementById('pay-bill-id');
+        const searchInput = document.getElementById('pay-bill-search');
+        const clearBtn = document.getElementById('pay-bill-clear');
+        const dropdown = document.getElementById('pay-bill-dropdown');
+        if (!billId) {
+          idInput.value = '';
+          searchInput.value = '';
+          clearBtn.classList.add('hidden');
+          document.getElementById('pay-bill-summary').innerHTML = '<div class="text-slate-400">Search and select a pending bill above.</div>';
+          return;
+        }
+        const b = state.data.bills.find(x => x.id === billId);
+        if (!b) return;
+        const p = getParty(b.partyId);
+        const s = computeBillStats(b);
+        idInput.value = b.id;
+        searchInput.value = `${b.billNo} · ${p.name} (${fmtINR(s.pending)} due)`;
+        clearBtn.classList.remove('hidden');
+        dropdown.classList.add('hidden');
+        updatePayBillSummary(recoverGst);
+      }
+
+      function renderPayBillDropdown(query = '') {
+        const dropdown = document.getElementById('pay-bill-dropdown');
+        const pendingBills = state.data.bills.filter(b => computeBillStats(b).pending > 0.01);
+        const q = query.trim().toLowerCase();
+        const matches = q
+          ? pendingBills.filter(b => {
+              const p = getParty(b.partyId);
+              return `${b.billNo} ${p.name} ${p.mobile || ''}`.toLowerCase().includes(q);
+            })
+          : pendingBills;
+
+        if (matches.length === 0) {
+          dropdown.innerHTML = '<div class="px-3 py-3 text-xs text-slate-400 text-center">No matching pending bills found.</div>';
+        } else {
+          dropdown.innerHTML = matches.map(b => {
+            const p = getParty(b.partyId);
+            const s = computeBillStats(b);
+            return `
+              <button type="button" data-pick-pay-bill="${b.id}" class="w-full px-3 py-2.5 text-left hover:bg-emerald-50 flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <div class="font-semibold text-slate-900">${escapeHtml(b.billNo)} · ${escapeHtml(p.name)}</div>
+                  <div class="text-[11px] text-slate-500">${fmtDate(b.date)} · ${escapeHtml(p.mobile || '')}</div>
+                </div>
+                <span class="font-bold text-rose-600 tabular-nums shrink-0">${fmtINR(s.pending)}</span>
+              </button>
+            `;
+          }).join('');
+        }
+        dropdown.classList.remove('hidden');
+      }
+
+      function openPaymentModal(preselectBillId = null, preselectPartyId = null, recoverGst = false) {
+        const form = document.getElementById('form-payment');
+        form.reset();
+        document.getElementById('pay-bill-dropdown').classList.add('hidden');
+        const pendingBills = state.data.bills.filter(b => computeBillStats(b).pending > 0.01);
+
+        if (pendingBills.length === 0) {
+          showToast('All bills are already fully settled!', 'info');
+          return;
+        }
+
+        let targetBillId = pendingBills[0].id;
+        if (preselectBillId && pendingBills.some(b => b.id === preselectBillId)) {
+          targetBillId = preselectBillId;
+        } else if (preselectPartyId) {
+          const match = pendingBills.find(b => b.partyId === preselectPartyId);
+          if (match) targetBillId = match.id;
+        }
+
+        document.getElementById('pay-date').value = new Date().toISOString().slice(0, 10);
+        setPayBill(targetBillId, recoverGst);
+        document.getElementById('modal-payment').classList.remove('hidden');
+      }
+
+      function updatePayBillSummary(recoverGst = false) {
+        const billId = document.getElementById('pay-bill-id').value;
+        const b = state.data.bills.find(x => x.id === billId);
+        if (!b) return;
+        const p = getParty(b.partyId);
+        const s = computeBillStats(b);
+
+        document.getElementById('pay-bill-summary').innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 font-bold text-slate-900">
+            <span>${escapeHtml(p.name)} (${escapeHtml(b.billNo)})</span>
+            <div class="flex items-center gap-2">
+              <span class="text-rose-600">Pending: ${fmtINRDec(s.pending)}</span>
+              <button type="button" id="btn-clear-full-bill" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold shadow-sm">Clear Full Bill</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-3 text-slate-600">
+            <span>Total Bill: ${fmtINR(s.totalBill)}</span>
+            <span>GST: ${fmtINR(b.gstAmt)}</span>
+            <span>Already Paid: ${fmtINR(s.received)}</span>
+            ${s.activeGstHold > 0 ? `<span class="text-amber-700 font-semibold">Held GST: ${fmtINR(s.activeGstHold)}</span>` : ''}
+          </div>
+        `;
+
+        const recoverBox = document.getElementById('pay-gst-recover-box');
+        const recoverChk = document.getElementById('pay-mark-gst-recovered');
+        if (s.activeGstHold > 0) {
+          recoverBox.classList.remove('hidden');
+          recoverChk.checked = recoverGst;
+          if (recoverGst) {
+            document.getElementById('pay-received').value = s.activeGstHold.toFixed(2);
+            document.getElementById('pay-notes').value = 'Held GST recovered';
+          }
+        } else {
+          recoverBox.classList.add('hidden');
+          recoverChk.checked = false;
+        }
+
+        document.getElementById('pay-gst-hold-amt').value = b.gstAmt;
+      }
+
+      // Bill Detail Modal
+      function openBillDetailModal(billId) {
+        const b = state.data.bills.find(x => x.id === billId);
+        if (!b) return;
+        const p = getParty(b.partyId);
+        const s = computeBillStats(b);
+
+        document.getElementById('detail-modal-title').textContent = `Bill ${b.billNo} — ${p.name}`;
+        const paymentsHtml = (b.payments || []).length === 0
+          ? '<div class="p-4 text-center text-slate-400 bg-slate-50 rounded-xl">No payments recorded yet for this bill.</div>'
+          : `<div class="space-y-2">${b.payments.map(pay => `
+              <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="font-bold text-slate-900">${fmtDate(pay.date)} · <span class="text-indigo-600">${escapeHtml(pay.mode)}</span></div>
+                  <div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(pay.notes || 'No remarks')}</div>
+                </div>
+                <div class="text-right tabular-nums">
+                  <div class="font-bold text-emerald-700">+ ${fmtINRDec(pay.received)}</div>
+                  ${(pay.tds > 0 || pay.discount > 0) ? `<div class="text-[10px] text-slate-500">TDS: ${fmtINR(pay.tds)} · Disc: ${fmtINR(pay.discount)}</div>` : ''}
+                </div>
+              </div>
+            `).join('')}</div>`;
+
+        document.getElementById('detail-modal-body').innerHTML = `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-[10px] text-slate-500 uppercase">Taxable</div>
+              <div class="font-bold text-slate-900 tabular-nums">${fmtINR(b.taxable)}</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-[10px] text-slate-500 uppercase">GST</div>
+              <div class="font-bold text-slate-900 tabular-nums">${fmtINR(b.gstAmt)}</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+              <div class="text-[10px] text-emerald-700 uppercase">Collected</div>
+              <div class="font-bold text-emerald-700 tabular-nums">${fmtINR(s.received)}</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200">
+              <div class="text-[10px] text-rose-700 uppercase">Pending</div>
+              <div class="font-bold text-rose-600 tabular-nums">${fmtINR(s.pending)}</div>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-indigo-50/50 border border-indigo-100 space-y-1">
+            <div><span class="font-semibold text-slate-700">Party Mobile:</span> ${escapeHtml(p.mobile || '—')}</div>
+            <div><span class="font-semibold text-slate-700">Bill Date:</span> ${fmtDate(b.date)} · <span class="font-semibold text-slate-700">Due Date:</span> ${fmtDate(b.dueDate)}</div>
+            <div><span class="font-semibold text-slate-700">Hold / Status Reason:</span> ${escapeHtml(b.reason || '—')}</div>
+            ${b.notes ? `<div><span class="font-semibold text-slate-700">Notes:</span> ${escapeHtml(b.notes)}</div>` : ''}
+          </div>
+          <div>
+            <h4 class="font-bold text-slate-900 mb-2">Payment &amp; Deduction History (${b.payments.length})</h4>
+            ${paymentsHtml}
+          </div>
+        `;
+        document.getElementById('modal-bill-detail').classList.remove('hidden');
+      }
+
+      // CSV Export
+      function exportCSV() {
+        const headers = ['Bill Date', 'Bill No', 'Party Name', 'Mobile', 'Taxable', 'GST', 'Total Bill', 'Latest Payment Date', 'Received', 'TDS', 'Discount', 'Pending', 'Active GST Hold', 'Status', 'Reason'];
+        const rows = state.data.bills.map(b => {
+          const p = getParty(b.partyId);
+          const s = computeBillStats(b);
+          return [
+            b.date, b.billNo, p.name, p.mobile, b.taxable, b.gstAmt, s.totalBill,
+            s.latestPayDate || '', s.received, s.tds, s.discount, s.pending, s.activeGstHold, s.status, b.reason || ''
+          ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+        });
+        const csv = [headers.join(','), ...rows].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `sales_collection_report_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('CSV report exported!');
+      }
+
+      // Copy text helper
+      function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('Payment reminder copied!')).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast('Payment reminder copied!');
+      }
+
+      // Event Listeners
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('btn-lang-toggle').addEventListener('click', () => {
+        state.lang = state.lang === 'en' ? 'kn' : 'en';
+        applyLanguage();
+        showToast(state.lang === 'kn' ? 'ಕನ್ನಡ ಲೇಬಲ್‌ಗಳು ಸಕ್ರಿಯಗೊಂಡಿವೆ' : 'Switched to English labels', 'info');
+      });
+
+      document.getElementById('btn-new-sale').addEventListener('click', () => openSaleModal());
+      document.getElementById('btn-record-payment').addEventListener('click', () => openPaymentModal());
+      function addExtraMobileRow(containerId, labelVal = '', numVal = '') {
+        const container = document.getElementById(containerId);
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-1.5 extra-mobile-row';
+        row.innerHTML = `
+          <input type="text" placeholder="Label (e.g. Accounts)" value="${escapeHtml(labelVal)}" class="extra-mob-label w-28 px-2 py-1.5 text-xs rounded-lg border border-slate-200 bg-white" />
+          <input type="tel" placeholder="Contact Number" value="${escapeHtml(numVal)}" class="extra-mob-number flex-1 px-2 py-1.5 text-xs rounded-lg border border-slate-200 bg-white" />
+          <button type="button" class="remove-extra-mob p-1 text-slate-400 hover:text-rose-600" title="Remove">&times;</button>
+        `;
+        row.querySelector('.remove-extra-mob').addEventListener('click', () => row.remove());
+        container.appendChild(row);
+      }
+
+      function readExtraMobiles(containerId) {
+        const rows = document.querySelectorAll(`#${containerId} .extra-mobile-row`);
+        const list = [];
+        rows.forEach(r => {
+          const num = r.querySelector('.extra-mob-number').value.trim();
+          const lbl = r.querySelector('.extra-mob-label').value.trim();
+          if (num) list.push({ label: lbl, number: num });
+        });
+        return list;
+      }
+
+      function openPartyModal(editPartyId = null) {
+        document.getElementById('form-party').reset();
+        document.getElementById('party-gst-status').classList.add('hidden');
+        document.getElementById('party-extra-mobiles').innerHTML = '';
+        if (editPartyId) {
+          const p = getParty(editPartyId);
+          document.getElementById('modal-party-title').textContent = `Edit Party — ${p.name}`;
+          document.getElementById('party-edit-id').value = p.id;
+          document.getElementById('party-gstin').value = p.gstin || '';
+          document.getElementById('party-name').value = p.name || '';
+          document.getElementById('party-mobile').value = p.mobile || '';
+          document.getElementById('party-city').value = p.city || '';
+          (p.altMobiles || []).forEach(x => {
+            if (typeof x === 'string') addExtraMobileRow('party-extra-mobiles', '', x);
+            else addExtraMobileRow('party-extra-mobiles', x.label || '', x.number || '');
+          });
+        } else {
+          document.getElementById('modal-party-title').textContent = 'Add New Party';
+          document.getElementById('party-edit-id').value = '';
+        }
+        document.getElementById('modal-party').classList.remove('hidden');
+      }
+
+      document.getElementById('btn-new-party').addEventListener('click', () => openPartyModal(null));
+      document.getElementById('btn-party-add-mobile').addEventListener('click', () => addExtraMobileRow('party-extra-mobiles'));
+      document.getElementById('btn-qp-add-mobile').addEventListener('click', () => addExtraMobileRow('qp-extra-mobiles'));
+
+      // Data menu dropdown
+      const dataMenu = document.getElementById('data-menu-dropdown');
+      document.getElementById('btn-data-menu').addEventListener('click', (e) => {
+        e.stopPropagation();
+        dataMenu.classList.toggle('hidden');
+      });
+      document.addEventListener('click', () => dataMenu.classList.add('hidden'));
+
+      document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `vyapar_ledger_backup_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('JSON backup downloaded!');
+      });
+
+      document.getElementById('input-import-json').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (parsed && Array.isArray(parsed.parties) && Array.isArray(parsed.bills)) {
+              state.data = parsed;
+              saveState();
+              renderAll();
+              showToast('Backup restored successfully!');
+            } else {
+              showToast('Invalid backup file format.', 'error');
+            }
+          } catch (err) {
+            showToast('Could not parse JSON file.', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-print-report').addEventListener('click', () => window.print());
+
+      document.getElementById('btn-reset-demo').addEventListener('click', () => {
+        openConfirm('Reset to Demo Data?', 'This will replace your current ledger entries with the sample dataset.', () => {
+          state.data = getDemoData();
+          saveState();
+          renderAll();
+          showToast('Demo data restored.', 'info');
+        });
+      });
+
+      // Close modals
+      document.querySelectorAll('.close-modal').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById(btn.dataset.target).classList.add('hidden');
+        });
+      });
+
+      document.getElementById('confirm-cancel').addEventListener('click', () => {
+        document.getElementById('modal-confirm').classList.add('hidden');
+        confirmCallback = null;
+      });
+      document.getElementById('confirm-ok').addEventListener('click', () => {
+        document.getElementById('modal-confirm').classList.add('hidden');
+        if (confirmCallback) confirmCallback();
+        confirmCallback = null;
+      });
+
+      // Sale Form
+      document.getElementById('sale-taxable').addEventListener('input', updateSalePreview);
+      document.getElementById('sale-gst-rate').addEventListener('change', updateSalePreview);
+      document.getElementById('sale-gst-amt').addEventListener('input', () => {
+        document.getElementById('sale-gst-rate').value = 'custom';
+        updateSalePreview();
+      });
+
+      document.getElementById('btn-quick-new-party').addEventListener('click', () => {
+        document.getElementById('quick-party-box').classList.toggle('hidden');
+      });
+
+      const GST_STATES = {
+        '01':'Jammu & Kashmir','02':'Himachal Pradesh','03':'Punjab','04':'Chandigarh','05':'Uttarakhand',
+        '06':'Haryana','07':'Delhi','08':'Rajasthan','09':'Uttar Pradesh','10':'Bihar',
+        '11':'Sikkim','12':'Arunachal Pradesh','13':'Nagaland','14':'Manipur','15':'Mizoram',
+        '16':'Tripura','17':'Meghalaya','18':'Assam','19':'West Bengal','20':'Jharkhand',
+        '21':'Odisha','22':'Chhattisgarh','23':'Madhya Pradesh','24':'Gujarat','25':'Daman & Diu',
+        '26':'Dadra & Nagar Haveli','27':'Maharashtra','28':'Andhra Pradesh','29':'Karnataka','30':'Goa',
+        '31':'Lakshadweep','32':'Kerala','33':'Tamil Nadu','34':'Puducherry','35':'Andaman & Nicobar',
+        '36':'Telangana','37':'Andhra Pradesh (New)','38':'Ladakh'
+      };
+      const PAN_TYPES = {
+        'C':'Company (Pvt Ltd / Ltd)','P':'Proprietorship / Individual','F':'Partnership / LLP',
+        'H':'HUF','A':'AOP','B':'BOI','G':'Government','J':'Artificial Juridical Person','L':'Local Authority','T':'Trust'
+      };
+      const KNOWN_GST_DIRECTORY = {
+        '29AABCU9603R1ZM': { tradeName: 'Sri Lakshmi Enterprises', city: 'Bengaluru, Karnataka' },
+        '29AAACK8821D1Z2': { tradeName: 'Kaveri Infra & Builders', city: 'Mysuru, Karnataka' },
+        '29AABCS1429B1Z5': { tradeName: 'Sri Venkateshwara Traders', city: 'Bengaluru, Karnataka' },
+        '29AAACN4412E1Z9': { tradeName: 'Nandi Logistics Pvt Ltd', city: 'Hubballi, Karnataka' }
+      };
+
+      function fetchAndFillGst(gstinInputId, nameInputId, cityInputId, statusBoxId) {
+        const gstin = document.getElementById(gstinInputId).value.trim().toUpperCase();
+        document.getElementById(gstinInputId).value = gstin;
+        const statusEl = document.getElementById(statusBoxId);
+        const nameEl = document.getElementById(nameInputId);
+        const cityEl = document.getElementById(cityInputId);
+
+        const gstRegex = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+        if (!gstin) {
+          statusEl.className = 'mt-1 text-[11px] px-3 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200';
+          statusEl.innerHTML = 'Enter a 15-character GSTIN, or use <strong>GST Portal Search</strong> above to find it by Trade Name.';
+          statusEl.classList.remove('hidden');
+          return;
+        }
+        if (!gstRegex.test(gstin)) {
+          statusEl.className = 'mt-1 text-[11px] px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200';
+          statusEl.innerHTML = 'Invalid GSTIN format. Must be 15 characters (e.g., <strong>29AABCU9603R1ZM</strong>).';
+          statusEl.classList.remove('hidden');
+          return;
+        }
+
+        const stateCode = gstin.slice(0, 2);
+        const stateName = GST_STATES[stateCode] || 'India';
+        const pan = gstin.slice(2, 12);
+        const entityType = PAN_TYPES[pan[3]] || 'Business Entity';
+
+        // Check existing saved parties or directory
+        const existing = state.data.parties.find(p => (p.gstin || '').toUpperCase() === gstin);
+        const known = KNOWN_GST_DIRECTORY[gstin];
+
+        if (existing) {
+          if (!nameEl.value.trim()) nameEl.value = existing.name;
+          if (!cityEl.value.trim()) cityEl.value = existing.city || stateName;
+          statusEl.className = 'mt-1 text-[11px] px-3 py-2 rounded-xl bg-sky-50 text-sky-800 border border-sky-200';
+          statusEl.innerHTML = `<strong>Already in your Ledger:</strong> ${escapeHtml(existing.name)} · State: ${escapeHtml(stateName)} · PAN: <span class="font-mono">${pan}</span> (${escapeHtml(entityType)})`;
+          statusEl.classList.remove('hidden');
+          showToast('Party found in your saved directory!', 'info');
+          return;
+        }
+
+        if (known && !nameEl.value.trim()) {
+          nameEl.value = known.tradeName;
+        }
+        if (!cityEl.value.trim()) {
+          cityEl.value = known ? known.city : stateName;
+        }
+
+        statusEl.className = 'mt-1 text-[11px] px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200';
+        statusEl.innerHTML = `<strong>Valid GSTIN Verified:</strong> State: <strong>${escapeHtml(stateName)} (${stateCode})</strong> · PAN: <span class="font-mono">${pan}</span> · ${escapeHtml(entityType)}${known ? ` · Trade Name: <strong>${escapeHtml(known.tradeName)}</strong>` : ' · Enter Trade Name below or check GST Portal link above.'}`;
+        statusEl.classList.remove('hidden');
+        showToast(`GSTIN verified (${stateName})`);
+      }
+
+      document.getElementById('btn-qp-fetch-gst').addEventListener('click', () => {
+        fetchAndFillGst('qp-gstin', 'qp-name', 'qp-city', 'qp-gst-status');
+      });
+
+      document.getElementById('btn-party-fetch-gst').addEventListener('click', () => {
+        fetchAndFillGst('party-gstin', 'party-name', 'party-city', 'party-gst-status');
+      });
+
+      document.getElementById('btn-save-quick-party').addEventListener('click', () => {
+        const name = document.getElementById('qp-name').value.trim();
+        const mobile = document.getElementById('qp-mobile').value.trim();
+        const gstin = document.getElementById('qp-gstin').value.trim().toUpperCase();
+        const city = document.getElementById('qp-city').value.trim();
+        if (!name || !mobile) {
+          showToast('Please enter party name and mobile number.', 'error');
+          return;
+        }
+        const id = 'p_' + Date.now();
+        const altMobiles = readExtraMobiles('qp-extra-mobiles'); state.data.parties.push({ id, name, mobile, altMobiles, gstin, city }); document.getElementById('qp-extra-mobiles').innerHTML = '';
+        saveState();
+        setSaleParty(id);
+        document.getElementById('qp-name').value = '';
+        document.getElementById('qp-mobile').value = '';
+        document.getElementById('qp-gstin').value = '';
+        document.getElementById('qp-city').value = '';
+        document.getElementById('qp-gst-status').classList.add('hidden');
+        document.getElementById('quick-party-box').classList.add('hidden');
+        showToast('Party added!');
+      });
+
+      const salePartySearch = document.getElementById('sale-party-search');
+      const salePartyClear = document.getElementById('sale-party-clear');
+      const salePartyDropdown = document.getElementById('sale-party-dropdown');
+
+      salePartySearch.addEventListener('focus', () => {
+        const q = document.getElementById('sale-party-id').value ? '' : salePartySearch.value;
+        renderSalePartyDropdown(q);
+      });
+      salePartySearch.addEventListener('input', () => {
+        document.getElementById('sale-party-id').value = '';
+        salePartyClear.classList.toggle('hidden', !salePartySearch.value);
+        renderSalePartyDropdown(salePartySearch.value);
+      });
+      salePartyClear.addEventListener('click', () => {
+        setSaleParty('');
+        salePartySearch.focus();
+        renderSalePartyDropdown('');
+      });
+      salePartyDropdown.addEventListener('click', (e) => {
+        const pickBtn = e.target.closest('[data-pick-sale-party]');
+        if (pickBtn) {
+          setSaleParty(pickBtn.dataset.pickSaleParty);
+          return;
+        }
+        if (e.target.closest('#btn-dropdown-quick-add')) {
+          const typed = salePartySearch.value.trim();
+          salePartyDropdown.classList.add('hidden');
+          document.getElementById('quick-party-box').classList.remove('hidden');
+          document.getElementById('qp-name').value = typed;
+          document.getElementById('qp-mobile').focus();
+        }
+      });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#sale-party-search') && !e.target.closest('#sale-party-dropdown') && !e.target.closest('#sale-party-clear')) {
+          salePartyDropdown.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('form-sale').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const partyIdVal = document.getElementById('sale-party-id').value;
+        if (!partyIdVal) {
+          showToast('Please search and select a customer from the list.', 'error');
+          salePartySearch.focus();
+          renderSalePartyDropdown(salePartySearch.value);
+          return;
+        }
+        const editId = document.getElementById('sale-edit-id').value;
+        const billObj = {
+          date: document.getElementById('sale-date').value,
+          billNo: document.getElementById('sale-bill-no').value.trim(),
+          partyId: partyIdVal,
+          taxable: parseFloat(document.getElementById('sale-taxable').value) || 0,
+          gstAmt: parseFloat(document.getElementById('sale-gst-amt').value) || 0,
+          dueDate: document.getElementById('sale-due-date').value,
+          reason: document.getElementById('sale-reason').value,
+          notes: document.getElementById('sale-notes').value.trim()
+        };
+
+        if (editId) {
+          const idx = state.data.bills.findIndex(x => x.id === editId);
+          if (idx !== -1) {
+            state.data.bills[idx] = { ...state.data.bills[idx], ...billObj };
+          }
+          showToast('Sale bill updated!');
+        } else {
+          state.data.bills.push({
+            id: 'b_' + Date.now(),
+            ...billObj,
+            gstHoldAmt: billObj.reason.includes('GST Hold') ? billObj.gstAmt : 0,
+            gstRecoveredAmt: 0,
+            payments: []
+          });
+          showToast('New sale bill recorded!');
+        }
+
+        saveState();
+        document.getElementById('modal-sale').classList.add('hidden');
+        renderAll();
+      });
+
+      // Payment Form & Searchable Bill Picker
+      const payBillSearch = document.getElementById('pay-bill-search');
+      const payBillClear = document.getElementById('pay-bill-clear');
+      const payBillDropdown = document.getElementById('pay-bill-dropdown');
+
+      payBillSearch.addEventListener('focus', () => {
+        const q = document.getElementById('pay-bill-id').value ? '' : payBillSearch.value;
+        renderPayBillDropdown(q);
+      });
+      payBillSearch.addEventListener('input', () => {
+        document.getElementById('pay-bill-id').value = '';
+        payBillClear.classList.toggle('hidden', !payBillSearch.value);
+        renderPayBillDropdown(payBillSearch.value);
+      });
+      payBillClear.addEventListener('click', () => {
+        setPayBill('');
+        payBillSearch.focus();
+        renderPayBillDropdown('');
+      });
+      payBillDropdown.addEventListener('click', (e) => {
+        const pickBtn = e.target.closest('[data-pick-pay-bill]');
+        if (pickBtn) {
+          setPayBill(pickBtn.dataset.pickPayBill, false);
+        }
+      });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#pay-bill-search') && !e.target.closest('#pay-bill-dropdown') && !e.target.closest('#pay-bill-clear')) {
+          payBillDropdown.classList.add('hidden');
+        }
+      });
+      document.getElementById('pay-bill-summary').addEventListener('click', (e) => {
+        if (e.target.closest('#btn-clear-full-bill')) {
+          const billId = document.getElementById('pay-bill-id').value;
+          const b = state.data.bills.find(x => x.id === billId);
+          if (!b) return;
+          const s = computeBillStats(b);
+          const tds = parseFloat(document.getElementById('pay-tds').value) || 0;
+          const disc = parseFloat(document.getElementById('pay-discount').value) || 0;
+          const rem = Math.max(0, s.pending - tds - disc);
+          document.getElementById('pay-received').value = rem.toFixed(2);
+          document.getElementById('pay-reason').value = '';
+          if (s.activeGstHold > 0) {
+            document.getElementById('pay-mark-gst-recovered').checked = true;
+          }
+          showToast('Full pending amount filled — click Save Collection to clear bill!');
+        }
+      });
+      document.getElementById('pay-is-gst-hold').addEventListener('change', (e) => {
+        document.getElementById('pay-gst-hold-box').classList.toggle('hidden', !e.target.checked);
+      });
+
+      document.getElementById('form-payment').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const billId = document.getElementById('pay-bill-id').value;
+        const b = state.data.bills.find(x => x.id === billId);
+        if (!b) return;
+
+        const received = parseFloat(document.getElementById('pay-received').value) || 0;
+        const tds = parseFloat(document.getElementById('pay-tds').value) || 0;
+        const discount = parseFloat(document.getElementById('pay-discount').value) || 0;
+
+        if (received + tds + discount <= 0) {
+          showToast('Enter at least one amount (Received, TDS, or Discount).', 'error');
+          return;
+        }
+
+        b.payments.push({
+          id: 'pay_' + Date.now(),
+          date: document.getElementById('pay-date').value,
+          mode: document.getElementById('pay-mode').value,
+          received,
+          tds,
+          discount,
+          notes: document.getElementById('pay-notes').value.trim()
+        });
+
+        const isGstHold = document.getElementById('pay-is-gst-hold').checked;
+        if (isGstHold) {
+          const holdAmt = parseFloat(document.getElementById('pay-gst-hold-amt').value) || b.gstAmt;
+          b.gstHoldAmt = holdAmt;
+          b.reason = document.getElementById('pay-gst-hold-reason').value.trim() || 'GST Hold (Pending GSTR-2B)';
+        }
+
+        const markRecovered = document.getElementById('pay-mark-gst-recovered').checked;
+        if (markRecovered) {
+          b.gstRecoveredAmt = Math.min(b.gstHoldAmt, Number(b.gstRecoveredAmt || 0) + received);
+        }
+
+        const newReason = document.getElementById('pay-reason').value;
+        if (newReason) b.reason = newReason;
+        else if (computeBillStats(b).pending <= 0.01) b.reason = 'Settled';
+
+        saveState();
+        document.getElementById('modal-payment').classList.add('hidden');
+        renderAll();
+        showToast('Collection recorded in ledger!');
+      });
+
+      // Add / Edit Party Form
+      document.getElementById('form-party').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('party-edit-id').value;
+        const partyObj = {
+          name: document.getElementById('party-name').value.trim(),
+          mobile: document.getElementById('party-mobile').value.trim(),
+          altMobiles: readExtraMobiles('party-extra-mobiles'),
+          gstin: document.getElementById('party-gstin').value.trim().toUpperCase(),
+          city: document.getElementById('party-city').value.trim()
+        };
+        if (editId) {
+          const idx = state.data.parties.findIndex(p => p.id === editId);
+          if (idx !== -1) state.data.parties[idx] = { ...state.data.parties[idx], ...partyObj };
+          showToast('Party contacts updated!');
+        } else {
+          const id = 'p_' + Date.now();
+          state.data.parties.push({ id, ...partyObj });
+          state.selectedPartyId = id;
+          showToast('Party added to directory!');
+        }
+        saveState();
+        document.getElementById('modal-party').classList.add('hidden');
+        renderAll();
+      });
+
+      // Global Search Logic
+      const globalSearchInput = document.getElementById('global-search-input');
+      const globalSearchClear = document.getElementById('global-search-clear');
+      const globalSearchResults = document.getElementById('global-search-results');
+
+      function renderGlobalSearch() {
+        const q = globalSearchInput.value.trim().toLowerCase();
+        globalSearchClear.classList.toggle('hidden', !q);
+        if (!q) {
+          globalSearchResults.classList.add('hidden');
+          globalSearchResults.innerHTML = '';
+          return;
+        }
+        const matchedParties = state.data.parties.filter(p => `${p.name} ${getAllPartyMobilesText(p)} ${p.gstin || ''} ${p.city || ''}`.toLowerCase().includes(q)).slice(0, 4);
+        const matchedBills = state.data.bills.filter(b => {
+          const p = getParty(b.partyId);
+          return `${b.billNo} ${p.name} ${getAllPartyMobilesText(p)} ${b.reason || ''} ${b.notes || ''}`.toLowerCase().includes(q);
+        }).slice(0, 6);
+
+        let htmlOut = '';
+        if (matchedParties.length > 0) {
+          htmlOut += '<div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50">Parties</div>';
+          htmlOut += matchedParties.map(p => {
+            const hasPending = state.data.bills.some(b => b.partyId === p.id && computeBillStats(b).pending > 0.01);
+            return `
+              <div class="px-3 py-2 hover:bg-indigo-50/60 flex items-center justify-between gap-2 text-xs">
+                <button type="button" data-gs-party="${p.id}" class="text-left flex-1 min-w-0">
+                  <div class="font-semibold text-slate-900 truncate">${escapeHtml(p.name)}</div>
+                  <div class="text-[11px] text-slate-500">${escapeHtml(p.mobile || 'No mobile')}</div>
+                </button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${hasPending ? `<button type="button" data-gs-collect-party="${p.id}" class="px-2 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-[10px] font-semibold">Collect</button>` : ''}
+                  <button type="button" data-gs-party="${p.id}" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[10px] font-semibold">Ledger</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+        if (matchedBills.length > 0) {
+          htmlOut += '<div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50">Bills</div>';
+          htmlOut += matchedBills.map(b => {
+            const p = getParty(b.partyId);
+            const s = computeBillStats(b);
+            return `
+              <div class="px-3 py-2 hover:bg-indigo-50/60 flex items-center justify-between gap-2 text-xs">
+                <button type="button" data-gs-bill="${b.id}" class="text-left flex-1 min-w-0">
+                  <div class="font-semibold text-slate-900 truncate">${escapeHtml(b.billNo)} · ${escapeHtml(p.name)}</div>
+                  <div class="text-[11px] text-slate-500">${fmtDate(b.date)} · <span class="font-semibold ${s.pending > 0 ? 'text-rose-600' : 'text-emerald-600'}">${s.pending > 0 ? fmtINR(s.pending) + ' due' : 'Paid'}</span></div>
+                </button>
+                ${s.pending > 0.01 ? `<button type="button" data-gs-collect-bill="${b.id}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-[10px] font-semibold shrink-0">Record Collection</button>` : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Paid</span>`}
+              </div>
+            `;
+          }).join('');
+        }
+        if (!htmlOut) {
+          htmlOut = '<div class="px-4 py-4 text-xs text-slate-400 text-center">No matching party or bill found.</div>';
+        } else {
+          htmlOut += `<button type="button" id="btn-gs-view-all-bills" class="w-full px-3 py-2 text-center text-xs font-semibold text-indigo-600 bg-indigo-50/60 hover:bg-indigo-100">Show all matches in Bill-Wise Report →</button>`;
+        }
+        globalSearchResults.innerHTML = htmlOut;
+        globalSearchResults.classList.remove('hidden');
+      }
+
+      globalSearchInput.addEventListener('input', renderGlobalSearch);
+      globalSearchInput.addEventListener('focus', renderGlobalSearch);
+      globalSearchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          document.getElementById('filter-search').value = globalSearchInput.value.trim();
+          globalSearchResults.classList.add('hidden');
+          switchTab('bills');
+        }
+      });
+      globalSearchClear.addEventListener('click', () => {
+        globalSearchInput.value = '';
+        renderGlobalSearch();
+      });
+      globalSearchResults.addEventListener('click', (e) => {
+        const pBtn = e.target.closest('[data-gs-party]');
+        if (pBtn) {
+          state.selectedPartyId = pBtn.dataset.gsParty;
+          globalSearchResults.classList.add('hidden');
+          switchTab('ledger');
+          return;
+        }
+        const collectBillBtn = e.target.closest('[data-gs-collect-bill]');
+        if (collectBillBtn) {
+          globalSearchResults.classList.add('hidden');
+          openPaymentModal(collectBillBtn.dataset.gsCollectBill);
+          return;
+        }
+        const collectPartyBtn = e.target.closest('[data-gs-collect-party]');
+        if (collectPartyBtn) {
+          globalSearchResults.classList.add('hidden');
+          openPaymentModal(null, collectPartyBtn.dataset.gsCollectParty);
+          return;
+        }
+        const bBtn = e.target.closest('[data-gs-bill]');
+        if (bBtn) {
+          globalSearchResults.classList.add('hidden');
+          openBillDetailModal(bBtn.dataset.gsBill);
+          return;
+        }
+        if (e.target.closest('#btn-gs-view-all-bills')) {
+          document.getElementById('filter-search').value = globalSearchInput.value.trim();
+          globalSearchResults.classList.add('hidden');
+          switchTab('bills');
+        }
+      });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#global-search-input') && !e.target.closest('#global-search-results')) {
+          globalSearchResults.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('ledger-party-search').addEventListener('input', () => {
+        renderPartyLedger();
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      });
+      document.getElementById('gst-search-input').addEventListener('input', () => {
+        renderGstTab();
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      });
+
+      // Filters
+      ['filter-search', 'filter-party', 'filter-month', 'filter-status', 'filter-only-pending', 'filter-only-gst-hold'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderBillsTable);
+        document.getElementById(id).addEventListener('change', renderBillsTable);
+      });
+
+      // Ledger Controls
+      document.getElementById('ledger-party-select').addEventListener('change', (e) => {
+        state.selectedPartyId = e.target.value;
+        renderPartyLedger();
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      });
+
+      document.getElementById('btn-ledger-add-bill').addEventListener('click', () => {
+        openSaleModal(null, state.selectedPartyId);
+      });
+
+      document.getElementById('btn-ledger-pay').addEventListener('click', () => {
+        openPaymentModal(null, state.selectedPartyId);
+      });
+
+      document.getElementById('btn-ledger-whatsapp').addEventListener('click', () => {
+        const party = getParty(state.selectedPartyId);
+        const pendingBills = state.data.bills.filter(b => b.partyId === party.id && computeBillStats(b).pending > 0.01);
+        if (pendingBills.length === 0) {
+          showToast(`${party.name} has zero pending balance!`, 'info');
+          return;
+        }
+        let totalPend = 0;
+        const lines = pendingBills.map(b => {
+          const s = computeBillStats(b);
+          totalPend += s.pending;
+          return `• ${b.billNo} (${fmtDate(b.date)}): Pending ${fmtINR(s.pending)}${s.activeGstHold > 0 ? ` (incl. GST Hold ${fmtINR(s.activeGstHold)})` : ''}`;
+        });
+        const msg = `Namaste ${party.name},\nGentle reminder for pending payment:\n${lines.join('\n')}\nTotal Pending: ${fmtINR(totalPend)}\nKindly arrange payment at the earliest. Thank you!`;
+        copyText(msg);
+      });
+
+      // Delegated clicks for dynamic rows
+      document.addEventListener('click', (e) => {
+        const toggleContactsBtn = e.target.closest('[data-toggle-contacts]');
+        if (toggleContactsBtn) {
+          const uid = toggleContactsBtn.dataset.toggleContacts;
+          if (expandedContacts.has(uid)) expandedContacts.delete(uid);
+          else expandedContacts.add(uid);
+          renderAll();
+          return;
+        }
+        const editPartyBtn = e.target.closest('[data-edit-party]');
+        if (editPartyBtn) {
+          openPartyModal(editPartyBtn.dataset.editParty);
+          return;
+        }
+        const openLedgerBtn = e.target.closest('[data-open-ledger]');
+        if (openLedgerBtn) {
+          state.selectedPartyId = openLedgerBtn.dataset.openLedger;
+          switchTab('ledger');
+          return;
+        }
+        const viewBtn = e.target.closest('[data-view-bill]');
+        if (viewBtn) {
+          openBillDetailModal(viewBtn.dataset.viewBill);
+          return;
+        }
+        const payBtn = e.target.closest('[data-pay-bill]');
+        if (payBtn) {
+          openPaymentModal(payBtn.dataset.payBill);
+          return;
+        }
+        const editBtn = e.target.closest('[data-edit-bill]');
+        if (editBtn) {
+          openSaleModal(editBtn.dataset.editBill);
+          return;
+        }
+        const delBtn = e.target.closest('[data-delete-bill]');
+        if (delBtn) {
+          const id = delBtn.dataset.deleteBill;
+          const b = state.data.bills.find(x => x.id === id);
+          openConfirm('Delete Bill?', `Remove bill ${b ? b.billNo : ''} and its payment history?`, () => {
+            state.data.bills = state.data.bills.filter(x => x.id !== id);
+            saveState();
+            renderAll();
+            showToast('Bill deleted.', 'info');
+          });
+          return;
+        }
+        const recGstBtn = e.target.closest('[data-recover-gst]');
+        if (recGstBtn) {
+          openPaymentModal(recGstBtn.dataset.recoverGst, null, true);
+        }
+      });
+
+      // Excel Sample Download & Bulk Import / Update Logic
+      let pendingBulkRows = [];
+
+      function downloadExcelSample() {
+        if (typeof XLSX === 'undefined') {
+          showToast('Excel library is still loading. Please try again.', 'error');
+          return;
+        }
+        const sampleRows = [
+          {
+            'Bill Date': '2026-11-25',
+            'Bill No': 'INV-26-150',
+            'Party Name': 'Sri Venkateshwara Traders',
+            'Main Mobile': '9845011223',
+            'Extra Contacts': 'Accounts:9845099887, Office:080-23451122',
+            'GSTIN': '29AABCS1429B1Z5',
+            'City': 'Bengaluru',
+            'Taxable Amount': 100000,
+            'GST Amount': 18000,
+            'Due Date': '2026-12-25',
+            'Received Amount': 98000,
+            'TDS': 2000,
+            'Discount': 0,
+            'GST Hold Amount': 18000,
+            'Pending / Hold Reason': 'GST Hold (Pending GSTR-2B)',
+            'Notes': 'Sample new bill with TDS & GST hold'
+          },
+          {
+            'Bill Date': '2026-09-08',
+            'Bill No': 'INV-26-094',
+            'Party Name': 'Kaveri Infra & Builders',
+            'Main Mobile': '9900144556',
+            'Extra Contacts': 'Site Mgr:9900188776',
+            'GSTIN': '29AAACK8821D1Z2',
+            'City': 'Mysuru',
+            'Taxable Amount': 250000,
+            'GST Amount': 45000,
+            'Due Date': '2026-10-08',
+            'Received Amount': 290000,
+            'TDS': 5000,
+            'Discount': 0,
+            'GST Hold Amount': 0,
+            'Pending / Hold Reason': 'Settled',
+            'Notes': 'Sample bulk update for existing Bill INV-26-094'
+          }
+        ];
+        const ws = XLSX.utils.json_to_sheet(sampleRows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Sales_Bills_Sample');
+        XLSX.writeFile(wb, 'sales_bills_sample_template.xlsx');
+        showToast('Sample Excel file downloaded!');
+      }
+
+      function normalizeDateStr(val) {
+        if (!val) return new Date().toISOString().slice(0, 10);
+        if (typeof val === 'number') {
+          const d = new Date(Math.round((val - 25569) * 86400 * 1000));
+          return isNaN(d.getTime()) ? new Date().toISOString().slice(0, 10) : d.toISOString().slice(0, 10);
+        }
+        const s = String(val).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+        const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+        if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+        return s.slice(0, 10);
+      }
+
+      function parseExtraContactsStr(str) {
+        if (!str) return [];
+        return String(str).split(',').map(part => {
+          const t = part.trim();
+          if (!t) return null;
+          const idx = t.indexOf(':');
+          if (idx !== -1) return { label: t.slice(0, idx).trim(), number: t.slice(idx + 1).trim() };
+          return { label: '', number: t };
+        }).filter(x => x && x.number);
+      }
+
+      function openBulkExcelModal() {
+        pendingBulkRows = [];
+        document.getElementById('bulk-preview-box').classList.add('hidden');
+        document.getElementById('input-bulk-excel-file').value = '';
+        document.getElementById('modal-bulk-excel').classList.remove('hidden');
+      }
+
+      document.getElementById('btn-bulk-excel').addEventListener('click', openBulkExcelModal);
+      document.getElementById('btn-open-bulk-excel').addEventListener('click', openBulkExcelModal);
+      document.getElementById('btn-download-excel-sample').addEventListener('click', downloadExcelSample);
+      document.getElementById('btn-modal-download-sample').addEventListener('click', downloadExcelSample);
+
+      document.getElementById('input-bulk-excel-file').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        if (typeof XLSX === 'undefined') {
+          showToast('Excel parser not loaded yet.', 'error');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+            const firstSheet = wb.Sheets[wb.SheetNames[0]];
+            const rawRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+            if (!rawRows || rawRows.length === 0) {
+              showToast('The uploaded Excel file is empty.', 'error');
+              return;
+            }
+
+            pendingBulkRows = rawRows.map(r => {
+              const billNo = String(r['Bill No'] || r['Bill Number'] || r['billNo'] || '').trim();
+              const partyName = String(r['Party Name'] || r['Customer Name'] || r['partyName'] || '').trim();
+              if (!billNo || !partyName) return null;
+              const existingBill = state.data.bills.find(b => b.billNo.toLowerCase() === billNo.toLowerCase());
+              const taxable = parseFloat(r['Taxable Amount'] || r['Taxable'] || 0) || 0;
+              const gstAmt = parseFloat(r['GST Amount'] || r['GST'] || 0) || 0;
+              const received = parseFloat(r['Received Amount'] || r['Received'] || 0) || 0;
+              const tds = parseFloat(r['TDS'] || 0) || 0;
+              const discount = parseFloat(r['Discount'] || 0) || 0;
+              const gstHoldAmt = parseFloat(r['GST Hold Amount'] || r['GST Hold'] || 0) || 0;
+
+              return {
+                action: existingBill ? 'UPDATE' : 'NEW',
+                existingBillId: existingBill ? existingBill.id : null,
+                date: normalizeDateStr(r['Bill Date'] || r['Date']),
+                billNo,
+                partyName,
+                mobile: String(r['Main Mobile'] || r['Mobile'] || '').trim(),
+                altMobiles: parseExtraContactsStr(r['Extra Contacts'] || ''),
+                gstin: String(r['GSTIN'] || '').trim().toUpperCase(),
+                city: String(r['City'] || '').trim(),
+                taxable,
+                gstAmt,
+                dueDate: r['Due Date'] ? normalizeDateStr(r['Due Date']) : '',
+                received,
+                tds,
+                discount,
+                gstHoldAmt,
+                reason: String(r['Pending / Hold Reason'] || r['Reason'] || '').trim(),
+                notes: String(r['Notes'] || '').trim()
+              };
+            }).filter(Boolean);
+
+            if (pendingBulkRows.length === 0) {
+              showToast('No valid rows found. Ensure "Bill No" and "Party Name" columns exist.', 'error');
+              return;
+            }
+
+            const newCount = pendingBulkRows.filter(x => x.action === 'NEW').length;
+            const updCount = pendingBulkRows.filter(x => x.action === 'UPDATE').length;
+
+            document.getElementById('bulk-preview-summary').innerHTML = `
+              <div class="p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-center">
+                <div class="text-[10px] text-slate-500 uppercase font-semibold">Total Rows</div>
+                <div class="text-base font-bold text-slate-900">${pendingBulkRows.length}</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
+                <div class="text-[10px] text-emerald-700 uppercase font-semibold">New Bills</div>
+                <div class="text-base font-bold text-emerald-700">${newCount}</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-center">
+                <div class="text-[10px] text-amber-800 uppercase font-semibold">Bills to Update</div>
+                <div class="text-base font-bold text-amber-700">${updCount}</div>
+              </div>
+            `;
+
+            document.getElementById('bulk-preview-tbody').innerHTML = pendingBulkRows.map(row => `
+              <tr>
+                <td class="px-3 py-2">
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${row.action === 'UPDATE' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${row.action}</span>
+                </td>
+                <td class="px-3 py-2 font-semibold text-slate-900">${escapeHtml(row.billNo)}</td>
+                <td class="px-3 py-2 text-slate-600">${fmtDate(row.date)}</td>
+                <td class="px-3 py-2 text-slate-800">${escapeHtml(row.partyName)}</td>
+                <td class="px-3 py-2 text-right tabular-nums font-semibold">${fmtINR(row.taxable + row.gstAmt)}</td>
+                <td class="px-3 py-2 text-right tabular-nums text-emerald-700">${fmtINR(row.received)}</td>
+              </tr>
+            `).join('');
+
+            document.getElementById('bulk-preview-box').classList.remove('hidden');
+          } catch (err) {
+            showToast('Could not read Excel file. Please check format.', 'error');
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      });
+
+      document.getElementById('btn-confirm-bulk-import').addEventListener('click', () => {
+        if (!pendingBulkRows.length) return;
+        let added = 0, updated = 0;
+
+        pendingBulkRows.forEach(row => {
+          let party = state.data.parties.find(p => p.name.toLowerCase() === row.partyName.toLowerCase());
+          if (!party) {
+            party = {
+              id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+              name: row.partyName,
+              mobile: row.mobile,
+              altMobiles: row.altMobiles,
+              gstin: row.gstin,
+              city: row.city
+            };
+            state.data.parties.push(party);
+          } else {
+            if (row.mobile && !party.mobile) party.mobile = row.mobile;
+            if (row.gstin && !party.gstin) party.gstin = row.gstin;
+            if (row.city && !party.city) party.city = row.city;
+            if (row.altMobiles.length > 0) {
+              party.altMobiles = Array.isArray(party.altMobiles) ? party.altMobiles : [];
+              row.altMobiles.forEach(am => {
+                if (!party.altMobiles.some(x => (typeof x === 'string' ? x : x.number) === am.number)) {
+                  party.altMobiles.push(am);
+                }
+              });
+            }
+          }
+
+          const hasPay = (row.received + row.tds + row.discount) > 0;
+          if (row.action === 'UPDATE' && row.existingBillId) {
+            const idx = state.data.bills.findIndex(b => b.id === row.existingBillId);
+            if (idx !== -1) {
+              const b = state.data.bills[idx];
+              b.date = row.date || b.date;
+              b.partyId = party.id;
+              if (row.taxable > 0) b.taxable = row.taxable;
+              if (row.gstAmt >= 0) b.gstAmt = row.gstAmt;
+              if (row.dueDate) b.dueDate = row.dueDate;
+              if (row.reason) b.reason = row.reason;
+              if (row.notes) b.notes = row.notes;
+              b.gstHoldAmt = row.gstHoldAmt;
+              if (hasPay) {
+                b.payments = [{
+                  id: 'pay_bulk_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                  date: new Date().toISOString().slice(0, 10),
+                  mode: 'Bulk Excel',
+                  received: row.received,
+                  tds: row.tds,
+                  discount: row.discount,
+                  notes: row.notes || 'Updated via Bulk Excel Import'
+                }];
+              }
+              updated++;
+            }
+          } else {
+            state.data.bills.push({
+              id: 'b_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+              date: row.date,
+              billNo: row.billNo,
+              partyId: party.id,
+              taxable: row.taxable,
+              gstAmt: row.gstAmt,
+              dueDate: row.dueDate,
+              reason: row.reason,
+              notes: row.notes,
+              gstHoldAmt: row.gstHoldAmt,
+              gstRecoveredAmt: 0,
+              payments: hasPay ? [{
+                id: 'pay_bulk_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                date: row.date,
+                mode: 'Bulk Excel',
+                received: row.received,
+                tds: row.tds,
+                discount: row.discount,
+                notes: row.notes || 'Imported via Bulk Excel'
+              }] : []
+            });
+            added++;
+          }
+        });
+
+        saveState();
+        document.getElementById('modal-bulk-excel').classList.add('hidden');
+        renderAll();
+        showToast(`Bulk import complete: ${added} added, ${updated} updated!`);
+      });
+
+      // Initial Render
+      applyLanguage();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
